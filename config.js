@@ -4,8 +4,8 @@
  * Mantén privadas las claves API y la cuenta de servicio de Firebase.
  */
 export const config = {
-  owner: process.env.NEXUS_OWNER || '593997813372', // Número internacional, solo dígitos
-  pairing: process.env.NEXUS_PAIRING || process.env.NEXUS_OWNER || '593997813372', // Sin +, (), ni guiones
+  owner: process.env.NEXUS_OWNER || '', // Número internacional, solo dígitos
+  pairing: process.env.NEXUS_PAIRING || process.env.NEXUS_OWNER || '', // Sin +, (), ni guiones
   pairingCode: process.env.NEXUS_PAIRING_CODE || '', // Opcional: exactamente 8 caracteres alfanuméricos
   authMode: process.env.NEXUS_AUTH_MODE || 'both', // 'qr', 'pairing' o 'both'
   name: 'NEXUS Assistant',
@@ -34,7 +34,7 @@ export const config = {
   inactiveMs: 5 * 60 * 60 * 1000,
   absenceMs: 24 * 60 * 60 * 1000,
   heartbeatMs: 5 * 60 * 60 * 1000,
-  storeContent: true,
+  storeContent: process.env.NEXUS_STORE_CONTENT === 'true',
   logLevel: 'info',
   rateLimit: {
     enabled: true,
@@ -74,6 +74,6 @@ export const config = {
 const digits = value => String(value || '').replace(/\D/g, '');
 config.owner = digits(config.owner);
 config.pairing = digits(config.pairing || config.owner);
-if (config.owner.length < 8) throw new Error('Revisa config.js: owner debe incluir el código de país y el número completo.');
+if (config.owner.length < 8 || /^0+$/.test(config.owner)) throw new Error('Configura NEXUS_OWNER con tu número internacional completo, solo dígitos.');
 if (!['qr', 'pairing', 'both'].includes(config.authMode)) throw new Error("config.js: authMode debe ser 'qr', 'pairing' o 'both'.");
 if (!Array.isArray(config.ai.order) || config.ai.order.length === 0) throw new Error('config.js: ai.order debe contener al menos un proveedor.');

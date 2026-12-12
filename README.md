@@ -4,7 +4,7 @@
 
 ### Asistente inteligente de WhatsApp para Node.js
 
-[![Node.js](https://img.shields.io/badge/Node.js-20+-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-22+-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Baileys](https://img.shields.io/badge/Baileys-Multi_Device-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://github.com/WhiskeySockets/Baileys)
 [![KataBump](https://img.shields.io/badge/KataBump-Compatible-5865F2?style=for-the-badge)](https://katabump.com/)
 [![Open Source](https://img.shields.io/badge/Código-Abierto-F5A623?style=for-the-badge&logo=opensourceinitiative&logoColor=white)](https://opensource.org/)
@@ -25,7 +25,7 @@ NEXUS conecta WhatsApp mediante Baileys y combina respuestas de IA, administraci
 - 💬 Conversaciones con memoria por usuario.
 - 🔐 Vinculación por QR, código telefónico o ambos métodos.
 - 🧠 Groq, OpenRouter, Gemini y Ollama local.
-- 🔥 Firebase opcional con respaldo automático en almacenamiento local.
+- 🔥 Firebase Admin con respaldo automático en almacenamiento local.
 - 👥 Control de grupos, silenciamiento y mantenimiento.
 - 🔒 Abrir o cerrar grupos con `.grupo abrir|cerrar` (solo propietario; el bot necesita ser administrador).
 - 📝 Recordatorios, clima y diagnóstico del sistema.
@@ -33,7 +33,7 @@ NEXUS conecta WhatsApp mediante Baileys y combina respuestas de IA, administraci
 
 ## 📦 1. Requisitos y ejecución
 
-- Node.js 20 o superior.
+- Node.js 22 o superior.
 - Un entorno que permita ejecutar procesos Node.js de forma continua.
 - Conexión saliente a Internet (WhatsApp y los proveedores de IA).
 - Almacenamiento persistente para la carpeta `session/` y `data/`.
@@ -43,7 +43,7 @@ NEXUS conecta WhatsApp mediante Baileys y combina respuestas de IA, administraci
 ## 🚀 2. Despliegue en KataBump
 
 1. Selecciona la carpeta del proyecto como proyecto Node.js.
-2. Usa Node.js 20 o superior y ejecuta `npm install` seguido de `npm start`.
+2. Usa Node.js 22 o superior y ejecuta `npm install` seguido de `npm start`.
 3. Mantén persistentes `session/` y `data/`; al migrar, conserva ambas carpetas para no perder la vinculación y la memoria local.
 4. Usa `NEXUS_AUTH_MODE=pairing` para mostrar solo el código de teléfono, `qr` para solo QR o `both` para usar ambos métodos. Configura `NEXUS_PAIRING` solo con dígitos internacionales, sin `+`, paréntesis ni guiones. Puedes fijar un código memorable de 8 caracteres con `NEXUS_PAIRING_CODE`; si se deja vacío, Baileys genera uno automáticamente.
 
@@ -55,6 +55,8 @@ Variables recomendadas en KataBump:
 | `NEXUS_PAIRING` | Número internacional usado para vinculación |
 | `NEXUS_AUTH_MODE` | `pairing`, `qr` o `both` |
 | `NEXUS_PAIRING_CODE` | Código opcional de exactamente 8 caracteres |
+| `NEXUS_STORE_CONTENT` | `true` para guardar texto original de mensajes; por defecto no se almacena |
+| `NEXUS_AI_ORDER` | Orden de proveedores, separado por comas |
 | `GROQ_API_KEY` | Clave gratuita de Groq |
 | `OPENROUTER_API_KEY` | Clave gratuita de OpenRouter |
 | `GEMINI_API_KEY` | Clave gratuita de Gemini |
@@ -63,12 +65,13 @@ Variables recomendadas en KataBump:
 | `FIREBASE_DATABASE_URL` | URL de Realtime Database |
 | `FIREBASE_SERVICE_ACCOUNT_PATH` | Ruta local del JSON de Firebase, por ejemplo `./firebase-service-account.json` |
 
-Si descargas el repositorio desde GitHub como ZIP, `config.js` ya estará incluido como plantilla segura. Si comprimes una carpeta local después de vincular WhatsApp, conserva `session/` solo en almacenamiento privado del servidor y excluye `firebase-service-account.json`, `data/nexus-local.json`, `session/`, `node_modules/`, `logs/` y archivos temporales de copias locales.
-5. KataBump no necesita abrir un puerto HTTP: el proceso mantiene la conexión de WhatsApp internamente.
+Si descargas el repositorio desde GitHub como ZIP, `config.js` estará incluido como plantilla segura. Configura `NEXUS_OWNER` antes de iniciar; sin ese número el proceso termina con un error claro. Si comprimes una carpeta local después de vincular WhatsApp, conserva `session/` solo en almacenamiento privado del servidor y excluye `firebase-service-account.json`, `data/nexus-local.json`, `node_modules/`, `logs/` y archivos temporales.
+
+KataBump no necesita abrir un puerto HTTP: el proceso mantiene la conexión de WhatsApp internamente.
 
 ## ⚙️ 3. Configuración central: `config.js`
 
-No se utiliza `dotenv` ni hace falta un archivo `.env`. Edita el archivo `config.js` que está en la raíz del proyecto. Ahí configuras:
+No se utiliza `dotenv` ni hace falta un archivo `.env`. En producción, configura los valores en las variables de entorno de KataBump; `config.js` solo contiene valores por defecto no secretos.
 
 - Número del propietario y número para vinculación.
 - Método de autenticación QR/código telefónico.
@@ -78,7 +81,7 @@ No se utiliza `dotenv` ni hace falta un archivo `.env`. Edita el archivo `config
 - Clave de OpenWeather, si deseas el comando de clima.
 - Activación y datos de Firebase, si decides usarlo.
 
-El repositorio incluye una plantilla segura de `config.js` sin claves privadas. Completa las claves reales solo como variables de entorno en KataBump o en una copia privada del archivo; no publiques claves privadas en GitHub.
+El repositorio incluye una plantilla segura de `config.js` sin números personales ni claves privadas. El texto original de mensajes no se guarda por defecto (`NEXUS_STORE_CONTENT=false`); la memoria conversacional necesaria para responder sí se conserva en la base activa. Activa el registro de contenido solo si lo necesitas y lo has informado a los usuarios.
 
 ## 🔥 4. Firebase y KataBump
 

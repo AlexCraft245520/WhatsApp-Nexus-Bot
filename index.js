@@ -93,7 +93,7 @@ async function start() {
       ...(version ? { version } : {}),
       auth: state,
       logger: pino({ level: 'silent' }),
-      browser: ['NEXUS Assistant', 'Chrome', '3.3.0'],
+      browser: ['NEXUS Assistant', 'Chrome', '3.4.0'],
       printQRInTerminal: false,
       markOnlineOnConnect: false,
       syncFullHistory: false,

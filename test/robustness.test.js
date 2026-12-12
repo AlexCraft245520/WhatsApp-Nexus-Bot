@@ -1,14 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { config } from '../config.js';
-import { firebaseStatus } from '../src/db/firebase.js';
+
+process.env.NEXUS_OWNER ||= '12345678';
+process.env.NEXUS_PAIRING ||= process.env.NEXUS_OWNER;
+
+const { config } = await import('../config.js');
+const { firebaseStatus } = await import('../src/db/firebase.js');
 
 test('configuración de autenticación válida', () => {
   assert.ok(['qr', 'pairing', 'both'].includes(config.authMode));
   assert.match(config.owner, /^\d{8,}$/);
   assert.match(config.pairing, /^\d{8,}$/);
   assert.ok(!config.pairingCode || /^[A-Za-z0-9]{8}$/.test(config.pairingCode));
+  assert.equal(config.storeContent, process.env.NEXUS_STORE_CONTENT === 'true');
 });
 
 test('límite anti-spam está correctamente definido', () => {
