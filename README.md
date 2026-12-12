@@ -1,0 +1,133 @@
+# NEXUS Assistant — WhatsApp AI para Node.js
+
+NEXUS es un proceso de Node.js que conecta WhatsApp mediante Baileys. Está preparado para ejecutarse en KataBump y también en otros hostings que permitan procesos Node.js persistentes.
+
+## 1. Requisitos y ejecución
+
+- Node.js 20 o superior.
+- Un entorno que permita ejecutar procesos Node.js de forma continua.
+- Conexión saliente a Internet (WhatsApp y los proveedores de IA).
+- Almacenamiento persistente para la carpeta `session/` y `data/`.
+
+`index.js` y `package.json` están en la raíz. En el hosting, selecciona esta carpeta como proyecto, instala dependencias y ejecuta `npm start` (o `node index.js` si el panel lo solicita). No hay dependencia de un proveedor de hosting específico.
+
+## 2. Configuración central: `config.js`
+
+No se utiliza `dotenv`, no hay archivo `.env`, ni variables de entorno obligatorias. Edita el archivo `config.js` que está en la raíz del proyecto. Ahí configuras:
+
+- Número del propietario y número para vinculación.
+- Método de autenticación QR/código telefónico.
+- Nombre, prefijo, zona horaria, modo de chats y control de grupos permitidos/deshabilitados.
+- Tiempos de ausencia y de reportes.
+- Credenciales y modelos de Groq, OpenRouter y Gemini.
+- Clave de OpenWeather, si deseas el comando de clima.
+- Activación y datos de Firebase, si decides usarlo.
+
+Las claves se dejan vacías en el ZIP por seguridad. Completa solo las que vayas a utilizar. No publiques ni compartas tu `config.js` una vez que hayas agregado claves privadas.
+
+## 3. Firebase es opcional
+
+**Firebase no es necesario para que NEXUS arranque ni para que responda con IA.** Por defecto `config.firebase.enabled` está en `false`; el bot funciona con una base local persistente en `data/nexus-local.json`.
+
+La base local permite conservar configuración operativa, chats silenciados, avisos de ausencia, actividad del propietario, recordatorios y memoria conversacional entre reinicios. Si no activas Firebase, estas funciones siguen disponibles en el mismo proyecto Node.js.
+
+Si más adelante quieres Firebase:
+
+1. Crea un proyecto Firebase y habilita Realtime Database y Cloud Firestore.
+2. Descarga la clave JSON de una cuenta de servicio y colócala en la raíz como `firebase-service-account.json`.
+3. En `config.js`, cambia `firebase.enabled` a `true` y completa `projectId`, `databaseURL` y `serviceAccountPath`.
+4. Instala dependencias normalmente. `firebase-admin` está declarado como dependencia opcional; solo se carga cuando activas Firebase.
+
+Si no vas a usar Firebase, puedes instalar solo las dependencias necesarias con `npm install --omit=optional`; así no se instala `firebase-admin`. Si sí vas a usarlo, ejecuta `npm install` (o `npm install firebase-admin`) para disponer del SDK.
+
+Si Firebase está activado pero las credenciales, la red o una de las bases no están disponibles, NEXUS no cancela el inicio: registra una advertencia y continúa con el almacenamiento local. Las operaciones intentan usar Firebase cuando está disponible y conservan una alternativa local.
+
+Con Firebase conectado, se usan:
+- Realtime Database: `nexus/settings`, `nexus/muted`, `nexus/absence`, `nexus/owner`.
+- Cloud Firestore: `users/{senderKey}/messages`, `users/{senderKey}/memory`, `reminders`, `nexus_events`.
+
+**¿Firebase es necesario al 100%? No.** Solo es necesario si quieres que la base de datos esté centralizada en Firebase y disponible fuera del proceso/servidor donde corre NEXUS. Para usar el bot en un único hosting, la base local es suficiente para el funcionamiento básico.
+
+## 4. WhatsApp
+
+- Baileys conecta la cuenta de WhatsApp.
+- El QR se muestra directamente en la consola.
+- También se puede usar el código telefónico de vinculación mediante `requestPairingCode`.
+- `config.authMode` acepta `qr`, `pairing` o `both`.
+- La sesión se guarda en `session/`; conserva esa carpeta al reiniciar o migrar de hosting para no tener que vincular de nuevo.
+
+En WhatsApp: **Dispositivos vinculados** → **Vincular dispositivo** para QR, o **Vincular con número de teléfono** para el código. No compartas el QR ni el código.
+
+## 5. Comandos
+
+| Comando | Permiso | Reacción de éxito |
+|---|---|---|
+| `.on` | Propietario | 🟢 |
+| `.off` | Propietario | 🔴 |
+| `.status` | Propietario | 📊 |
+| `.mute` | Propietario | 🔕 |
+| `.unmute` | Propietario | 🔔 |
+| `.mantenimiento on/off` | Propietario | 🧰 |
+| `.stats` | Propietario | 📈 |
+| `.pendientes` | Propietario | 📬 |
+| `.resuelto ID` | Propietario | ☑️ |\n| `.idgrupo` | Propietario, dentro de un grupo | 🆔 |
+| `.recordatorio texto` | Cualquier usuario | 📝 |
+| `.clima ciudad` | Cualquier usuario; requiere OpenWeather | 🌦️ |
+| `.ayuda` | Cualquier usuario | 💡 |
+| `.ping` | Cualquier usuario | 🏓 |
+| `.hora` | Cualquier usuario | 🕒 |
+
+Los comandos administrativos solo los puede ejecutar el número configurado como propietario. Comando desconocido, falta de permisos o error: ❌.
+
+## 6. IA y respaldo
+
+Orden predeterminado: Groq → OpenRouter → Gemini. Cada proveedor se intenta según el orden de `config.ai.order`. Si uno falla o no devuelve texto, se intenta el siguiente. Si todos fallan, no se envía un error al chat del usuario; se avisa al propietario por privado cuando WhatsApp está conectado.
+
+Modelos predeterminados:
+- Groq: `openai/gpt-oss-120b`.
+- OpenRouter: `openrouter/free`.
+- Gemini: `gemini-2.5-flash`.
+- Ollama local: `llama3.2:3b`, opcional y desactivado por defecto.
+
+### Ollama local, gratuito y abierto
+
+Instala Ollama y descarga un modelo compatible, por ejemplo:
+
+```bash
+ollama pull llama3.2:3b
+ollama serve
+```
+
+En `config.js`, activa `ai.ollamaEnabled`, conserva `http://127.0.0.1:11434` si Ollama corre en el mismo servidor y añade `ollama` al final de `ai.order`. NEXUS usará ese proveedor después de los servicios remotos configurados y no necesita una clave API.
+
+Las cuotas y la disponibilidad de los modelos gratuitos dependen de cada proveedor y pueden cambiar. Configura al menos una clave API para que el bot pueda generar respuestas.
+
+## 7. Ausencia del propietario y memoria
+
+La actividad del propietario se estima a partir de mensajes propios que la sesión de Baileys observe. Después de cinco horas sin actividad observada, el bot envía un aviso por chat y ofrece `.recordatorio`. En el mismo chat no repite el aviso hasta pasadas 24 horas.
+
+Límite técnico: Baileys no permite consultar de forma fiable la última conexión privada de WhatsApp. El bot no puede conocer actividad anterior a su arranque ni mensajes que la sesión no sincronice; usa los mensajes propios que alcanza a observar.
+
+La memoria conversacional se separa por número de usuario. Sin Firebase se guarda localmente en `data/nexus-local.json`; con Firebase se replica/consulta en Firestore.
+
+## 8. Monitor interno, sin puerto
+
+El monitor se ejecuta dentro del mismo proceso Node.js y envía al propietario un reporte privado cada cinco horas: estado de WhatsApp, Firebase/local, proveedores de IA configurados, tiempo activo, RAM del proceso, memoria libre del host y fecha/hora.
+
+**NEXUS no abre un puerto, no crea un servidor HTTP y no necesita WebSocket ni un servidor externo.** El hosting solo debe mantener vivo el proceso Node.js.
+
+Si el proceso completo o el servidor se apaga, el propio proceso no puede enviarse un aviso de WhatsApp. Detectar una caída total requiere una herramienta externa independiente; no es un requisito para que el bot funcione.
+
+## 9. Archivos y carpetas importantes
+
+- `index.js`: punto de entrada, en la raíz.
+- `config.js`: configuración y claves que debes completar.
+- `src/`: lógica de WhatsApp, IA, almacenamiento y monitor interno.
+- `session/`: credenciales de la sesión de WhatsApp.
+- `data/nexus-local.json`: almacenamiento local persistente si Firebase está desactivado o no disponible.
+- `logs/`: registros del proceso.
+- `firebase-service-account.json`: solo si activas Firebase; nunca compartas este archivo.
+
+## 10. Verificación
+
+Ejecuta `npm run check` para comprobar la sintaxis JavaScript. Esa comprobación no sustituye una prueba real de vinculación de WhatsApp, claves API, permisos Firebase ni persistencia en tu hosting. Baileys es una integración no oficial con WhatsApp Web y puede verse afectada por cambios del servicio.
