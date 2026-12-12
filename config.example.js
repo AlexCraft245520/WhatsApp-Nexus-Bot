@@ -5,13 +5,20 @@
  */
 export const config = {
   owner: '593997813372', // Número internacional, solo dígitos
-  pairing: '593997813372',
+  pairing: '593997813372', // Número internacional solo dígitos para el código de vinculación
   authMode: 'both', // 'qr', 'pairing' o 'both'
   name: 'NEXUS Assistant',
   ownerNameFallback: 'el propietario',
   prefix: '.',
   timezone: 'America/Guayaquil',
   mode: 'all', // 'all' o 'private'
+
+  groups: {
+    enabled: true,
+    disabledIds: [],
+    disabledNames: [],
+    metadataCacheMs: 5 * 60 * 1000,
+  },
 
   maintenanceDefault: false,
   inactiveMs: 5 * 60 * 60 * 1000,

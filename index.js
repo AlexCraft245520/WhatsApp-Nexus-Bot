@@ -5,6 +5,7 @@ import makeWASocket, {
 } from '@whiskeysockets/baileys';
 import qrcode from 'qrcode-terminal';
 import pino from 'pino';
+import { rm } from 'node:fs/promises';
 import { config } from './config.js';
 import { handle, rememberContact } from './src/handlers/messages.js';
 import { setSock, setConnected, ownerNotice, serverAlert } from './src/services/notify.js';
@@ -16,7 +17,46 @@ let socket;
 let stopping = false;
 let reconnectTimer = null;
 let pairingRequested = false;
+let pairingAttempts = 0;
+let reconnectAttempts = 0;
 let starting = false;
+
+function scheduleReconnect(statusCode) {
+  if (stopping || reconnectTimer) return;
+  if ([401, 403, 405].includes(statusCode)) {
+    warn('La sesión requiere vinculación manual; no se intentará reconectar automáticamente.', statusCode);
+    return;
+  }
+  const baseDelay = [515].includes(statusCode) ? 1000 : 5000;
+  reconnectAttempts += 1;
+  const delay = Math.min(baseDelay * (2 ** Math.min(reconnectAttempts - 1, 4)), 60000);
+  warn(`Reconectando WhatsApp en ${Math.round(delay / 1000)} segundos. Intento ${reconnectAttempts}. Código: ${statusCode || 'desconocido'}`);
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    start().catch(err => serverAlert('No se pudo reconectar WhatsApp', err));
+  }, delay);
+}
+
+async function requestPairingCode(sock) {
+  if (pairingRequested || !config.pairing || !['pairing', 'both'].includes(config.authMode)) return;
+  pairingRequested = true;
+  try {
+    const code = await sock.requestPairingCode(config.pairing);
+    pairingAttempts = 0;
+    say('🔐 CÓDIGO DE VINCULACIÓN (no lo compartas):');
+    console.log(`\n╔══════════════════════════╗\n║        ${code}         ║\n╚══════════════════════════╝\n`);
+    say('En WhatsApp: Dispositivos vinculados → Vincular con número de teléfono.');
+  } catch (err) {
+    pairingRequested = false;
+    pairingAttempts += 1;
+    if (pairingAttempts <= 5) {
+      warn(`No se pudo generar el código de vinculación (intento ${pairingAttempts}/5):`, err.message);
+      setTimeout(() => requestPairingCode(sock).catch(serverError => serverAlert('Error solicitando código de vinculación', serverError)), 5000 * pairingAttempts);
+    } else {
+      serverAlert('No se pudo generar el código de vinculación', err);
+    }
+  }
+}
 
 async function start() {
   if (starting || stopping) return;
@@ -39,6 +79,9 @@ async function start() {
     });
     setSock(socket);
     setConnected(false);
+    if (!state.creds.registered) {
+      setTimeout(() => requestPairingCode(socket).catch(err => serverAlert('Error solicitando código de vinculación', err)), 3000);
+    }
     socket.ev.on('creds.update', saveCreds);
     socket.ev.on('contacts.upsert', contacts => contacts.forEach(rememberContact));
     socket.ev.on('contacts.update', contacts => contacts.forEach(rememberContact));
@@ -49,22 +92,12 @@ async function start() {
           say('📷 Escanea el QR desde WhatsApp → Dispositivos vinculados.');
           qrcode.generate(update.qr, { small: true });
         }
-        if (['pairing', 'both'].includes(config.authMode) && !pairingRequested) {
-          pairingRequested = true;
-          try {
-            const code = await socket.requestPairingCode(config.pairing);
-            say('🔐 CÓDIGO DE VINCULACIÓN (no lo compartas):');
-            console.log(`\n╔══════════════════════════╗\n║        ${code}         ║\n╚══════════════════════════╝\n`);
-            say('En WhatsApp: Dispositivos vinculados → Vincular con número de teléfono.');
-          } catch (err) {
-            pairingRequested = false;
-            warn('No se pudo generar el código de vinculación:', err.message);
-          }
-        }
       }
 
       if (update.connection === 'open') {
         pairingRequested = false;
+        pairingAttempts = 0;
+        reconnectAttempts = 0;
         setConnected(true);
         say('💚 WhatsApp conectado correctamente.');
         await ownerNotice('💚 *NEXUS Assistant está conectado y operativo.*');
@@ -77,15 +110,18 @@ async function start() {
         warn('Conexión de WhatsApp cerrada. Código:', statusCode);
         try { await event('whatsapp_disconnected', { statusCode }); } catch {}
         if (statusCode === DisconnectReason.loggedOut) {
-          await ownerNotice('🔐 *NEXUS perdió la sesión de WhatsApp.* Debes volver a vincularlo.');
-          return;
-        }
-        if (!stopping && !reconnectTimer) {
+          try { await rm('./session', { recursive: true, force: true }); }
+          catch (err) { warn('No se pudo limpiar la sesión cerrada:', err.message); }
+          pairingRequested = false;
+          reconnectAttempts = 0;
+          await ownerNotice('🔐 *NEXUS cerró la sesión de WhatsApp.* Se limpiaron las credenciales; vincula otra vez con QR o código.');
           reconnectTimer = setTimeout(() => {
             reconnectTimer = null;
-            start().catch(err => serverAlert('No se pudo reconectar WhatsApp', err));
-          }, 5000);
+            start().catch(err => serverAlert('No se pudo iniciar la nueva vinculación', err));
+          }, 3000);
+          return;
         }
+        scheduleReconnect(statusCode);
       }
     });
 

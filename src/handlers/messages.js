@@ -5,9 +5,11 @@ import {
   ownerActivity, lastOwnerActivity, saveIncoming, reminder, reminders,
   doneReminder, event, remember,
 } from '../db/firebase.js';
-import { aiFailure, ownerNotice } from '../services/notify.js';
+import { aiFailure, ownerNotice, isWhatsAppConnected } from '../services/notify.js';
 import { touch } from '../services/monitor.js';
 import { warn } from '../services/log.js';
+import { firebaseStatus } from '../db/firebase.js';
+import { aiProviderStatus } from '../ai/assistant.js';
 
 const seen = new Map();
 
@@ -148,7 +150,9 @@ export async function handle(sock, message) {
         const last = await lastOwnerActivity();
         const elapsed = last ? Math.max(0, Math.floor((Date.now() - last) / 60000)) : null;
         await successReaction();
-        await reply(`📊 *NEXUS STATUS*\n\n${enabled ? '🟢 Activo' : '🔴 Pausado'}\n${maintenance ? '🧰 Mantenimiento activado' : '✨ Operativo'}\n📡 WhatsApp: conectado\n🕒 Último mensaje del propietario: ${elapsed === null ? 'sin registro' : `hace ${elapsed} minutos`}\n⏱️ Uptime: ${Math.floor(process.uptime() / 3600)} h`);
+        const firebase = firebaseStatus();
+        const providers = Object.entries(aiProviderStatus()).filter(([, configured]) => configured).map(([name]) => name);
+        await reply(`📊 *NEXUS STATUS*\n\n${enabled ? '🟢 Activo' : '🔴 Pausado'}\n${maintenance ? '🧰 Mantenimiento activado' : '✨ Operativo'}\n📡 WhatsApp: ${isWhatsAppConnected() ? '🟢 conectado' : '🔴 desconectado'}\n🔥 Firebase: ${firebase.ready ? '🟢 conectado' : (firebase.enabled ? '🔴 no disponible' : '⚪ desactivado')}\n🧠 IA: ${providers.length ? providers.join(' → ') : 'ninguna configurada'}\n🕒 Último mensaje del propietario: ${elapsed === null ? 'sin registro' : `hace ${elapsed} minutos`}\n⏱️ Uptime: ${Math.floor(process.uptime() / 3600)} h`);
         return;
       }
       if (command === 'mute' || command === 'unmute') {

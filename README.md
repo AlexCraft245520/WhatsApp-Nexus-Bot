@@ -11,7 +11,15 @@ NEXUS es un proceso de Node.js que conecta WhatsApp mediante Baileys. Está prep
 
 `index.js` y `package.json` están en la raíz. En el hosting, selecciona esta carpeta como proyecto, instala dependencias y ejecuta `npm start` (o `node index.js` si el panel lo solicita). No hay dependencia de un proveedor de hosting específico.
 
-## 2. Configuración central: `config.js`
+## 2. Despliegue en KataBump
+
+1. Selecciona la carpeta del proyecto como proyecto Node.js.
+2. Usa Node.js 20 o superior y ejecuta `npm install` seguido de `npm start`.
+3. Mantén persistentes `session/` y `data/`; al migrar, conserva ambas carpetas para no perder la vinculación y la memoria local.
+4. Usa `config.authMode: 'pairing'` para mostrar solo el código de teléfono, `qr` para solo QR o `both` para ambos métodos.
+5. KataBump no necesita abrir un puerto HTTP: el proceso mantiene la conexión de WhatsApp internamente.
+
+## 3. Configuración central: `config.js`
 
 No se utiliza `dotenv`, no hay archivo `.env`, ni variables de entorno obligatorias. Edita el archivo `config.js` que está en la raíz del proyecto. Ahí configuras:
 
@@ -25,7 +33,7 @@ No se utiliza `dotenv`, no hay archivo `.env`, ni variables de entorno obligator
 
 Las claves se dejan vacías en el ZIP por seguridad. Completa solo las que vayas a utilizar. No publiques ni compartas tu `config.js` una vez que hayas agregado claves privadas.
 
-## 3. Firebase es opcional
+## 4. Firebase es opcional
 
 **Firebase no es necesario para que NEXUS arranque ni para que responda con IA.** Por defecto `config.firebase.enabled` está en `false`; el bot funciona con una base local persistente en `data/nexus-local.json`.
 
@@ -48,17 +56,19 @@ Con Firebase conectado, se usan:
 
 **¿Firebase es necesario al 100%? No.** Solo es necesario si quieres que la base de datos esté centralizada en Firebase y disponible fuera del proceso/servidor donde corre NEXUS. Para usar el bot en un único hosting, la base local es suficiente para el funcionamiento básico.
 
-## 4. WhatsApp
+## 5. WhatsApp
 
 - Baileys conecta la cuenta de WhatsApp.
 - El QR se muestra directamente en la consola.
 - También se puede usar el código telefónico de vinculación mediante `requestPairingCode`.
+- Si WhatsApp cierra la sesión por desconexión o cierre de cuenta, NEXUS limpia las credenciales obsoletas y solicita una nueva vinculación.
+- Los errores temporales usan reconexión con espera creciente para evitar bucles rápidos.
 - `config.authMode` acepta `qr`, `pairing` o `both`.
 - La sesión se guarda en `session/`; conserva esa carpeta al reiniciar o migrar de hosting para no tener que vincular de nuevo.
 
 En WhatsApp: **Dispositivos vinculados** → **Vincular dispositivo** para QR, o **Vincular con número de teléfono** para el código. No compartas el QR ni el código.
 
-## 5. Comandos
+## 6. Comandos
 
 | Comando | Permiso | Reacción de éxito |
 |---|---|---|
@@ -70,7 +80,8 @@ En WhatsApp: **Dispositivos vinculados** → **Vincular dispositivo** para QR, o
 | `.mantenimiento on/off` | Propietario | 🧰 |
 | `.stats` | Propietario | 📈 |
 | `.pendientes` | Propietario | 📬 |
-| `.resuelto ID` | Propietario | ☑️ |\n| `.idgrupo` | Propietario, dentro de un grupo | 🆔 |
+| `.resuelto ID` | Propietario | ☑️ |
+| `.idgrupo` | Propietario, dentro de un grupo | 🆔 |
 | `.recordatorio texto` | Cualquier usuario | 📝 |
 | `.clima ciudad` | Cualquier usuario; requiere OpenWeather | 🌦️ |
 | `.ayuda` | Cualquier usuario | 💡 |
@@ -79,7 +90,7 @@ En WhatsApp: **Dispositivos vinculados** → **Vincular dispositivo** para QR, o
 
 Los comandos administrativos solo los puede ejecutar el número configurado como propietario. Comando desconocido, falta de permisos o error: ❌.
 
-## 6. IA y respaldo
+## 7. IA y respaldo
 
 Orden predeterminado: Groq → OpenRouter → Gemini. Cada proveedor se intenta según el orden de `config.ai.order`. Si uno falla o no devuelve texto, se intenta el siguiente. Si todos fallan, no se envía un error al chat del usuario; se avisa al propietario por privado cuando WhatsApp está conectado.
 
@@ -102,7 +113,7 @@ En `config.js`, activa `ai.ollamaEnabled`, conserva `http://127.0.0.1:11434` si 
 
 Las cuotas y la disponibilidad de los modelos gratuitos dependen de cada proveedor y pueden cambiar. Configura al menos una clave API para que el bot pueda generar respuestas.
 
-## 7. Ausencia del propietario y memoria
+## 8. Ausencia del propietario y memoria
 
 La actividad del propietario se estima a partir de mensajes propios que la sesión de Baileys observe. Después de cinco horas sin actividad observada, el bot envía un aviso por chat y ofrece `.recordatorio`. En el mismo chat no repite el aviso hasta pasadas 24 horas.
 
@@ -110,7 +121,7 @@ Límite técnico: Baileys no permite consultar de forma fiable la última conexi
 
 La memoria conversacional se separa por número de usuario. Sin Firebase se guarda localmente en `data/nexus-local.json`; con Firebase se replica/consulta en Firestore.
 
-## 8. Monitor interno, sin puerto
+## 9. Monitor interno, sin puerto
 
 El monitor se ejecuta dentro del mismo proceso Node.js y envía al propietario un reporte privado cada cinco horas: estado de WhatsApp, Firebase/local, proveedores de IA configurados, tiempo activo, RAM del proceso, memoria libre del host y fecha/hora.
 
@@ -118,7 +129,7 @@ El monitor se ejecuta dentro del mismo proceso Node.js y envía al propietario u
 
 Si el proceso completo o el servidor se apaga, el propio proceso no puede enviarse un aviso de WhatsApp. Detectar una caída total requiere una herramienta externa independiente; no es un requisito para que el bot funcione.
 
-## 9. Archivos y carpetas importantes
+## 10. Archivos y carpetas importantes
 
 - `index.js`: punto de entrada, en la raíz.
 - `config.js`: configuración y claves que debes completar.
@@ -128,6 +139,6 @@ Si el proceso completo o el servidor se apaga, el propio proceso no puede enviar
 - `logs/`: registros del proceso.
 - `firebase-service-account.json`: solo si activas Firebase; nunca compartas este archivo.
 
-## 10. Verificación
+## 11. Verificación
 
 Ejecuta `npm run check` para comprobar la sintaxis JavaScript. Esa comprobación no sustituye una prueba real de vinculación de WhatsApp, claves API, permisos Firebase ni persistencia en tu hosting. Baileys es una integración no oficial con WhatsApp Web y puede verse afectada por cambios del servicio.
