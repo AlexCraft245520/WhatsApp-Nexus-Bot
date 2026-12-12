@@ -44,14 +44,14 @@ export const config = {
 
   // Los proveedores se prueban en este orden. Puedes dejar cualquiera sin clave.
   ai: {
-    order: ['groq', 'openrouter', 'gemini', 'ollama'],
-    groqKey: '',
-    groqModel: 'openai/gpt-oss-120b',
-    orKey: '',
-    orModel: 'openrouter/free',
-    orSite: '',
-    gemKey: '',
-    gemModel: 'gemini-2.5-flash',
+    order: (process.env.NEXUS_AI_ORDER || 'groq,openrouter,gemini,ollama').split(',').map(value => value.trim()).filter(Boolean),
+    groqKey: process.env.GROQ_API_KEY || '',
+    groqModel: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
+    orKey: process.env.OPENROUTER_API_KEY || '',
+    orModel: process.env.OPENROUTER_MODEL || 'openrouter/free',
+    orSite: process.env.OPENROUTER_SITE || '',
+    gemKey: process.env.GEMINI_API_KEY || '',
+    gemModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
     ollamaEnabled: false,
     ollamaUrl: 'http://127.0.0.1:11434',
     ollamaModel: 'llama3.2:3b',
@@ -60,7 +60,7 @@ export const config = {
     tokens: 700,
   },
 
-  weatherKey: '', // Opcional: OpenWeather
+  weatherKey: process.env.OPENWEATHER_API_KEY || '', // Opcional: OpenWeather
 };
 
 const digits = value => String(value || '').replace(/\D/g, '');

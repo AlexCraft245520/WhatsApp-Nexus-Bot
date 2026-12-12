@@ -46,6 +46,24 @@ NEXUS conecta WhatsApp mediante Baileys y combina respuestas de IA, administraci
 2. Usa Node.js 20 o superior y ejecuta `npm install` seguido de `npm start`.
 3. Mantén persistentes `session/` y `data/`; al migrar, conserva ambas carpetas para no perder la vinculación y la memoria local.
 4. Usa `NEXUS_AUTH_MODE=pairing` para mostrar solo el código de teléfono, `qr` para solo QR o `both` para usar ambos métodos. Configura `NEXUS_PAIRING` solo con dígitos internacionales, sin `+`, paréntesis ni guiones. Puedes fijar un código memorable de 8 caracteres con `NEXUS_PAIRING_CODE`; si se deja vacío, Baileys genera uno automáticamente.
+
+Variables recomendadas en KataBump:
+
+| Variable | Uso |
+|---|---|
+| `NEXUS_OWNER` | Número internacional del propietario |
+| `NEXUS_PAIRING` | Número internacional usado para vinculación |
+| `NEXUS_AUTH_MODE` | `pairing`, `qr` o `both` |
+| `NEXUS_PAIRING_CODE` | Código opcional de exactamente 8 caracteres |
+| `GROQ_API_KEY` | Clave gratuita de Groq |
+| `OPENROUTER_API_KEY` | Clave gratuita de OpenRouter |
+| `GEMINI_API_KEY` | Clave gratuita de Gemini |
+| `OPENWEATHER_API_KEY` | Clave opcional para el clima |
+| `FIREBASE_ENABLED` | `true` o `false` |
+| `FIREBASE_DATABASE_URL` | URL de Realtime Database |
+| `FIREBASE_SERVICE_ACCOUNT_PATH` | Ruta local del JSON de Firebase, por ejemplo `./firebase-service-account.json` |
+
+Si descargas el repositorio desde GitHub como ZIP, `config.js` ya estará incluido como plantilla segura. Si comprimes una carpeta local después de vincular WhatsApp, conserva `session/` solo en almacenamiento privado del servidor y excluye `firebase-service-account.json`, `data/nexus-local.json`, `session/`, `node_modules/`, `logs/` y archivos temporales de copias locales.
 5. KataBump no necesita abrir un puerto HTTP: el proceso mantiene la conexión de WhatsApp internamente.
 
 ## ⚙️ 3. Configuración central: `config.js`
@@ -60,7 +78,7 @@ No se utiliza `dotenv` ni hace falta un archivo `.env`. Edita el archivo `config
 - Clave de OpenWeather, si deseas el comando de clima.
 - Activación y datos de Firebase, si decides usarlo.
 
-Las claves se dejan vacías en el ZIP por seguridad. Completa solo las que vayas a utilizar. No publiques ni compartas tu `config.js` una vez que hayas agregado claves privadas.
+El repositorio incluye una plantilla segura de `config.js` sin claves privadas. Completa las claves reales solo como variables de entorno en KataBump o en una copia privada del archivo; no publiques claves privadas en GitHub.
 
 ## 🔥 4. Firebase y KataBump
 

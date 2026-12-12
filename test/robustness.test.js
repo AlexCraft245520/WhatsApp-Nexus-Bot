@@ -17,9 +17,12 @@ test('límite anti-spam está correctamente definido', () => {
   assert.ok(config.rateLimit.maxMessages >= 1);
 });
 
-test('credenciales y datos locales están excluidos de Git', () => {
+test('plantilla segura y datos locales están preparados para Git', () => {
   const gitignore = fs.readFileSync('.gitignore', 'utf8');
-  assert.match(gitignore, /\/config\.js/);
+  const template = fs.readFileSync('config.js', 'utf8');
+  assert.doesNotMatch(template, /private_key["']?\s*:/i);
+  assert.doesNotMatch(template, /BEGIN PRIVATE KEY/i);
+  assert.doesNotMatch(template, /(AIza[0-9A-Za-z_-]{20,}|sk-[0A-Za-z_-]{20,})/);
   assert.match(gitignore, /\/firebase-service-account\.json/);
   assert.match(gitignore, /\/session\//);
   assert.match(gitignore, /\/data\//);

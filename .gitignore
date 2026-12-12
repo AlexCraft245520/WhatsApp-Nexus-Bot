@@ -1,5 +1,4 @@
 node_modules/
-/config.js
 /firebase-service-account.json
 /session/
 /data/
