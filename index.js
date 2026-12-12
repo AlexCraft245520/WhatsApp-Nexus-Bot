@@ -46,10 +46,20 @@ function scheduleReconnect(statusCode) {
 }
 
 async function requestPairingCode(sock) {
-  if (pairingRequested || !config.pairing || !['pairing', 'both'].includes(config.authMode)) return;
+  if (pairingRequested || !['pairing', 'both'].includes(config.authMode)) return;
+  const phoneNumber = String(config.pairing || '').replace(/\D/g, '');
+  if (!/^\d{8,15}$/.test(phoneNumber)) {
+    warn('Número de vinculación inválido:', config.pairing);
+    await serverAlert('No se pudo configurar el código de vinculación', new Error('NEXUS_PAIRING debe contener entre 8 y 15 dígitos, con código de país, sin + ni símbolos'));
+    return;
+  }
   pairingRequested = true;
   try {
-    const code = await sock.requestPairingCode(config.pairing);
+    const customPairingCode = String(config.pairingCode || '').trim();
+    if (config.pairingCode && !/^[A-Za-z0-9]{8}$/.test(customPairingCode)) {
+      throw new Error('NEXUS_PAIRING_CODE debe tener exactamente 8 caracteres alfanuméricos');
+    }
+    const code = await sock.requestPairingCode(phoneNumber, customPairingCode || undefined);
     pairingAttempts = 0;
     say('🔐 CÓDIGO DE VINCULACIÓN (no lo compartas):');
     console.log(`\n╔══════════════════════════╗\n║        ${code}         ║\n╚══════════════════════════╝\n`);
@@ -93,10 +103,12 @@ async function start() {
     setConnected(false);
     if (!state.creds.registered) {
       if (pairingTimer) clearTimeout(pairingTimer);
+      // La documentación oficial pide llamar requestPairingCode inmediatamente
+      // después de crear el socket; un retraso corto evita perder el enlace.
       pairingTimer = setTimeout(() => {
         pairingTimer = null;
         if (!stopping) requestPairingCode(socket).catch(err => serverAlert('Error solicitando código de vinculación', err));
-      }, 3000);
+      }, 500);
     }
     socket.ev.on('creds.update', saveCreds);
     socket.ev.on('contacts.upsert', contacts => contacts.forEach(rememberContact));
@@ -104,7 +116,7 @@ async function start() {
 
     socket.ev.on('connection.update', async update => {
       if (update.qr && !state.creds.registered) {
-        if (['qr', 'both'].includes(config.authMode)) {
+        if (config.authMode === 'qr' || (config.authMode === 'both' && !pairingRequested)) {
           say('📷 Escanea el QR desde WhatsApp → Dispositivos vinculados.');
           qrcode.generate(update.qr, { small: true });
         }
@@ -126,6 +138,7 @@ async function start() {
         const statusCode = update.lastDisconnect?.error?.output?.statusCode;
         warn('Conexión de WhatsApp cerrada. Código:', statusCode);
         try { await event('whatsapp_disconnected', { statusCode }); } catch {}
+        pairingRequested = false;
         if (statusCode === DisconnectReason.loggedOut) {
           try { await rm('./session', { recursive: true, force: true }); }
           catch (err) { warn('No se pudo limpiar la sesión cerrada:', err.message); }

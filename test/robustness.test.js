@@ -8,6 +8,7 @@ test('configuración de autenticación válida', () => {
   assert.ok(['qr', 'pairing', 'both'].includes(config.authMode));
   assert.match(config.owner, /^\d{8,}$/);
   assert.match(config.pairing, /^\d{8,}$/);
+  assert.ok(!config.pairingCode || /^[A-Za-z0-9]{8}$/.test(config.pairingCode));
 });
 
 test('límite anti-spam está correctamente definido', () => {

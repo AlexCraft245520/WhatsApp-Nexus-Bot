@@ -45,7 +45,7 @@ NEXUS conecta WhatsApp mediante Baileys y combina respuestas de IA, administraci
 1. Selecciona la carpeta del proyecto como proyecto Node.js.
 2. Usa Node.js 20 o superior y ejecuta `npm install` seguido de `npm start`.
 3. Mantén persistentes `session/` y `data/`; al migrar, conserva ambas carpetas para no perder la vinculación y la memoria local.
-4. Usa `config.authMode: 'pairing'` para mostrar solo el código de teléfono, `qr` para solo QR o `both` para ambos métodos.
+4. Usa `NEXUS_AUTH_MODE=pairing` para mostrar solo el código de teléfono, `qr` para solo QR o `both` para usar ambos métodos. Configura `NEXUS_PAIRING` solo con dígitos internacionales, sin `+`, paréntesis ni guiones. Puedes fijar un código memorable de 8 caracteres con `NEXUS_PAIRING_CODE`; si se deja vacío, Baileys genera uno automáticamente.
 5. KataBump no necesita abrir un puerto HTTP: el proceso mantiene la conexión de WhatsApp internamente.
 
 ## ⚙️ 3. Configuración central: `config.js`

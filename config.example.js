@@ -4,9 +4,10 @@
  * Mantén privadas las claves API y la cuenta de servicio de Firebase.
  */
 export const config = {
-  owner: '593997813372', // Número internacional, solo dígitos
-  pairing: '593997813372', // Número internacional solo dígitos para el código de vinculación
-  authMode: 'both', // 'qr', 'pairing' o 'both'
+  owner: process.env.NEXUS_OWNER || '593997813372', // Número internacional, solo dígitos
+  pairing: process.env.NEXUS_PAIRING || process.env.NEXUS_OWNER || '593997813372', // Sin +, (), ni guiones
+  pairingCode: process.env.NEXUS_PAIRING_CODE || '', // Opcional: exactamente 8 caracteres alfanuméricos
+  authMode: process.env.NEXUS_AUTH_MODE || 'both', // 'qr', 'pairing' o 'both'
   name: 'NEXUS Assistant',
   ownerNameFallback: 'el propietario',
   prefix: '.',
