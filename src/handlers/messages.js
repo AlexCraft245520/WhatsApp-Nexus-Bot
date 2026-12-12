@@ -3,7 +3,7 @@ import { answer } from '../ai/assistant.js';
 import {
   setting, setSetting, muted, setMuted, absenceAt, setAbsence,
   ownerActivity, lastOwnerActivity, saveIncoming, reminder, reminders,
-  doneReminder, event, remember,
+  doneReminder, event, remember, forgetMemory,
 } from '../db/firebase.js';
 import { aiFailure, ownerNotice, isWhatsAppConnected } from '../services/notify.js';
 import { touch } from '../services/monitor.js';
@@ -12,6 +12,27 @@ import { firebaseStatus } from '../db/firebase.js';
 import { aiProviderStatus } from '../ai/assistant.js';
 
 const seen = new Map();
+const rateWindows = new Map();
+
+function isRateLimited(senderNumber) {
+  const rateLimit = config.rateLimit || {};
+  if (!rateLimit.enabled) return false;
+  const now = Date.now();
+  const windowMs = Math.max(1000, Number(rateLimit.windowMs) || 60000);
+  const maxMessages = Math.max(1, Number(rateLimit.maxMessages) || 20);
+  const state = rateWindows.get(senderNumber);
+  if (!state || now - state.startedAt >= windowMs) {
+    rateWindows.set(senderNumber, { startedAt: now, count: 1 });
+    return false;
+  }
+  state.count += 1;
+  if (rateWindows.size > 5000) {
+    for (const [key, value] of rateWindows) {
+      if (now - value.startedAt >= windowMs) rateWindows.delete(key);
+    }
+  }
+  return state.count > maxMessages;
+}
 
 const groupMetadataCache = new Map();
 const normalizeGroupName = value => String(value || '')
@@ -59,7 +80,7 @@ const clean = value => String(value || '').replace(/\u0000/g, '').trim().slice(0
 const commandEmoji = {
   on: '🟢', off: '🔴', status: '📊', mute: '🔕', unmute: '🔔',
   mantenimiento: '🧰', stats: '📈', pendientes: '📬', resuelto: '☑️', idgrupo: '🆔',
-  recordatorio: '📝', clima: '🌦️', ayuda: '💡', ping: '🏓', hora: '🕒',
+  recordatorio: '📝', clima: '🌦️', ayuda: '💡', ping: '🏓', hora: '🕒', olvidar: '🧹',
 };
 
 export function rememberContact(contact) {
@@ -101,6 +122,11 @@ export async function handle(sock, message) {
   }
   if (!text) return;
 
+  if (!isOwner && isRateLimited(senderNumber)) {
+    try { await sock.sendMessage(jid, { react: { text: '⏳', key: message.key } }); } catch {}
+    return;
+  }
+
   const messageId = message.key.id || `${Date.now()}`;
   if (seen.has(messageId)) return;
   seen.set(messageId, Date.now());
@@ -128,7 +154,7 @@ export async function handle(sock, message) {
     const command = rawCommand.toLowerCase();
     const arg = parts.join(' ');
     const adminCommands = ['on', 'off', 'status', 'mute', 'unmute', 'mantenimiento', 'stats', 'pendientes', 'resuelto', 'idgrupo'];
-    const knownCommands = [...adminCommands, 'recordatorio', 'clima', 'ayuda', 'ping', 'hora'];
+    const knownCommands = [...adminCommands, 'recordatorio', 'clima', 'ayuda', 'ping', 'hora', 'olvidar'];
     if (!knownCommands.includes(command)) { await react('❌'); return; }
     if (adminCommands.includes(command) && !isOwner) { await react('❌'); return; }
 
@@ -205,7 +231,13 @@ export async function handle(sock, message) {
       }
       if (command === 'ayuda') {
         await successReaction();
-        await reply('✨ *NEXUS ASSISTANT*\n🏓 .ping\n🕒 .hora\n📝 .recordatorio tu mensaje\n🌦️ .clima ciudad\n\nLos comandos administrativos están reservados al propietario.');
+        await reply('✨ *NEXUS ASSISTANT*\n🏓 .ping\n🕒 .hora\n🧹 .olvidar\n📝 .recordatorio tu mensaje\n🌦️ .clima ciudad\n\nLos comandos administrativos están reservados al propietario.');
+        return;
+      }
+      if (command === 'olvidar') {
+        await forgetMemory(senderNumber);
+        await successReaction();
+        await reply('🧹 *Memoria borrada.* Olvidé el contexto conversacional asociado a este número.');
         return;
       }
       if (command === 'ping') {

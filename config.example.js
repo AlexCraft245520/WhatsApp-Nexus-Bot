@@ -26,6 +26,11 @@ export const config = {
   heartbeatMs: 5 * 60 * 60 * 1000,
   storeContent: true,
   logLevel: 'info',
+  rateLimit: {
+    enabled: true,
+    windowMs: 60 * 1000,
+    maxMessages: 20,
+  },
 
   // Firebase es OPCIONAL. En false, NEXUS utiliza almacenamiento local persistente.
   // Para activarlo, cambia enabled a true y completa los datos de abajo.

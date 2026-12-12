@@ -154,6 +154,21 @@ export async function history(sender, limit = 16) {
     return rows.length ? rows : localRows;
   }, localRows);
 }
+export async function forgetMemory(sender) {
+  const userKey = key(sender);
+  if (local.users?.[userKey]) {
+    local.users[userKey].memory = [];
+    persist();
+  }
+  if (store) {
+    await remote(async () => {
+      const snapshot = await store.collection('users').doc(userKey).collection('memory').get();
+      const batch = store.batch();
+      snapshot.docs.forEach(doc => batch.delete(doc.ref));
+      if (snapshot.docs.length) await batch.commit();
+    });
+  }
+}
 export async function remember(sender, role, content) {
   const userKey = key(sender);
   local.users ||= {}; local.users[userKey] ||= { messages: [], memory: [] };

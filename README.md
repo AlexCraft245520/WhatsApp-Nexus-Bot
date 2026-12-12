@@ -115,6 +115,7 @@ En WhatsApp: **Dispositivos vinculados** → **Vincular dispositivo** para QR, o
 | `.ayuda` | Cualquier usuario | 💡 |
 | `.ping` | Cualquier usuario | 🏓 |
 | `.hora` | Cualquier usuario | 🕒 |
+| `.olvidar` | Cualquier usuario | 🧹 |
 
 Los comandos administrativos solo los puede ejecutar el número configurado como propietario. Comando desconocido, falta de permisos o error: ❌.
 
@@ -166,7 +167,8 @@ Si el proceso completo o el servidor se apaga, el propio proceso no puede enviar
 - `data/nexus-local.json`: almacenamiento local persistente si Firebase está desactivado o no disponible.
 - `logs/`: registros del proceso.
 - `firebase-service-account.json`: solo si activas Firebase; nunca compartas este archivo.
+- `test/robustness.test.js`: pruebas locales de autenticación, anti-spam y protección de secretos.
 
 ## ✅ 11. Verificación
 
-Ejecuta `npm run check` para comprobar la sintaxis JavaScript. Esa comprobación no sustituye una prueba real de vinculación de WhatsApp, claves API, permisos Firebase ni persistencia en tu hosting. Baileys es una integración no oficial con WhatsApp Web y puede verse afectada por cambios del servicio.
+Ejecuta `npm run check` para comprobar la sintaxis JavaScript y `npm test` para ejecutar las pruebas locales. Esa comprobación no sustituye una prueba real de vinculación de WhatsApp, claves API, permisos Firebase ni persistencia en tu hosting. Baileys es una integración no oficial con WhatsApp Web y puede verse afectada por cambios del servicio.

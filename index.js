@@ -16,10 +16,18 @@ import { initializeFirebase, initializeOwnerActivity, event } from './src/db/fir
 let socket;
 let stopping = false;
 let reconnectTimer = null;
+let pairingTimer = null;
 let pairingRequested = false;
 let pairingAttempts = 0;
 let reconnectAttempts = 0;
 let starting = false;
+
+function clearReconnectTimer() {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+}
 
 function scheduleReconnect(statusCode) {
   if (stopping || reconnectTimer) return;
@@ -27,7 +35,7 @@ function scheduleReconnect(statusCode) {
     warn('La sesión requiere vinculación manual; no se intentará reconectar automáticamente.', statusCode);
     return;
   }
-  const baseDelay = [515].includes(statusCode) ? 1000 : 5000;
+  const baseDelay = statusCode === 515 ? 1000 : 5000;
   reconnectAttempts += 1;
   const delay = Math.min(baseDelay * (2 ** Math.min(reconnectAttempts - 1, 4)), 60000);
   warn(`Reconectando WhatsApp en ${Math.round(delay / 1000)} segundos. Intento ${reconnectAttempts}. Código: ${statusCode || 'desconocido'}`);
@@ -51,7 +59,11 @@ async function requestPairingCode(sock) {
     pairingAttempts += 1;
     if (pairingAttempts <= 5) {
       warn(`No se pudo generar el código de vinculación (intento ${pairingAttempts}/5):`, err.message);
-      setTimeout(() => requestPairingCode(sock).catch(serverError => serverAlert('Error solicitando código de vinculación', serverError)), 5000 * pairingAttempts);
+      if (pairingTimer) clearTimeout(pairingTimer);
+      pairingTimer = setTimeout(() => {
+        pairingTimer = null;
+        if (!stopping) requestPairingCode(sock).catch(serverError => serverAlert('Error solicitando código de vinculación', serverError));
+      }, 5000 * pairingAttempts);
     } else {
       serverAlert('No se pudo generar el código de vinculación', err);
     }
@@ -71,7 +83,7 @@ async function start() {
       ...(version ? { version } : {}),
       auth: state,
       logger: pino({ level: 'silent' }),
-      browser: ['NEXUS Assistant', 'Chrome', '1.0.0'],
+      browser: ['NEXUS Assistant', 'Chrome', '3.2.0'],
       printQRInTerminal: false,
       markOnlineOnConnect: false,
       syncFullHistory: false,
@@ -80,7 +92,11 @@ async function start() {
     setSock(socket);
     setConnected(false);
     if (!state.creds.registered) {
-      setTimeout(() => requestPairingCode(socket).catch(err => serverAlert('Error solicitando código de vinculación', err)), 3000);
+      if (pairingTimer) clearTimeout(pairingTimer);
+      pairingTimer = setTimeout(() => {
+        pairingTimer = null;
+        if (!stopping) requestPairingCode(socket).catch(err => serverAlert('Error solicitando código de vinculación', err));
+      }, 3000);
     }
     socket.ev.on('creds.update', saveCreds);
     socket.ev.on('contacts.upsert', contacts => contacts.forEach(rememberContact));
@@ -98,6 +114,7 @@ async function start() {
         pairingRequested = false;
         pairingAttempts = 0;
         reconnectAttempts = 0;
+        clearReconnectTimer();
         setConnected(true);
         say('💚 WhatsApp conectado correctamente.');
         await ownerNotice('💚 *NEXUS Assistant está conectado y operativo.*');
@@ -147,7 +164,8 @@ process.on('unhandledRejection', reason => { serverAlert('Promesa rechazada sin 
 async function shutdown(signal) {
   if (stopping) return;
   stopping = true;
-  if (reconnectTimer) clearTimeout(reconnectTimer);
+  clearReconnectTimer();
+  if (pairingTimer) clearTimeout(pairingTimer);
   await ownerNotice(`🛑 *NEXUS se está apagando.* Señal: ${signal}`);
   try { socket?.end(new Error(`Shutdown: ${signal}`)); } catch {}
   process.exit(0);
