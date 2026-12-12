@@ -22,7 +22,8 @@ export function monitor() {
       const text = [
         '💚 *NEXUS · REPORTE DE ESTADO*', '',
         `📡 WhatsApp: ${isWhatsAppConnected() ? '🟢 conectado' : '🔴 desconectado'}`,
-        `🔥 Firebase: ${firebaseReady() ? '🟢 conectado' : (firebase.enabled ? '🟡 configurado, no disponible' : '⚪ desactivado; almacenamiento local activo')}`,
+        `🔥 Firestore: ${firebase.firestoreReady ? '🟢 conectado' : (firebase.enabled ? '🔴 no disponible' : '⚪ desactivado')}`,
+        `📡 Realtime DB: ${firebase.realtimeDatabaseReady ? '🟢 conectado' : (firebase.enabled ? '🔴 no disponible' : '⚪ desactivado')}`,
         `🧠 IA configuradas: ${activeProviders.length ? activeProviders.join(' → ') : 'ninguna'}`,
         `⏱️ Tiempo activo: ${Math.floor(uptime / 3600)} h ${Math.floor((uptime % 3600) / 60)} min`,
         `💾 RAM del proceso: ${Math.round(mem.rss / 1024 / 1024)} MB`,

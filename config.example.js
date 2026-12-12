@@ -33,12 +33,12 @@ export const config = {
   },
 
   // Firebase es OPCIONAL. En false, NEXUS utiliza almacenamiento local persistente.
-  // Para activarlo, cambia enabled a true y completa los datos de abajo.
+  // Actívalo en KataBump con FIREBASE_ENABLED=true. No pongas claves privadas aquí.
   firebase: {
-    enabled: false,
-    projectId: '',
-    databaseURL: '',
-    serviceAccountPath: './firebase-service-account.json',
+    enabled: process.env.FIREBASE_ENABLED === 'true',
+    projectId: process.env.FIREBASE_PROJECT_ID || 'nexus-whatsapp-assistant',
+    databaseURL: process.env.FIREBASE_DATABASE_URL || '',
+    serviceAccountPath: process.env.FIREBASE_SERVICE_ACCOUNT_PATH || './firebase-service-account.json',
   },
 
   // Los proveedores se prueban en este orden. Puedes dejar cualquiera sin clave.

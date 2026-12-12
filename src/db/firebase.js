@@ -29,6 +29,8 @@ const key = value => Buffer.from(String(value)).toString('base64url');
 let rt = null;
 let store = null;
 let firebaseError = null;
+let firestoreError = null;
+let realtimeDatabaseError = null;
 let FieldValue = null;
 let firebaseApp = null;
 
@@ -40,44 +42,81 @@ export async function initializeFirebase() {
   try {
     const accountPath = path.resolve(root, config.firebase.serviceAccountPath || './firebase-service-account.json');
     if (!fs.existsSync(accountPath)) throw new Error(`No existe la cuenta de servicio: ${accountPath}`);
-    if (!config.firebase.databaseURL) throw new Error('Completa firebase.databaseURL en config.js.');
     const [{ initializeApp, getApps, cert }, database, firestore] = await Promise.all([
       import('firebase-admin/app'), import('firebase-admin/database'), import('firebase-admin/firestore'),
     ]);
     const serviceAccount = JSON.parse(fs.readFileSync(accountPath, 'utf8'));
+    if (serviceAccount.type !== 'service_account' || !serviceAccount.client_email || !serviceAccount.private_key || !serviceAccount.project_id) {
+      throw new Error('El archivo de cuenta de servicio no contiene los campos requeridos. Descarga un JSON nuevo desde Google Cloud.');
+    }
+    if (config.firebase.projectId && serviceAccount.project_id !== config.firebase.projectId) {
+      throw new Error(`La cuenta de servicio pertenece a ${serviceAccount.project_id}, pero la configuración indica ${config.firebase.projectId}.`);
+    }
     firebaseApp = getApps()[0] || initializeApp({
       credential: cert(serviceAccount),
       projectId: config.firebase.projectId || serviceAccount.project_id,
-      databaseURL: config.firebase.databaseURL,
+      ...(config.firebase.databaseURL ? { databaseURL: config.firebase.databaseURL } : {}),
     });
-    rt = database.getDatabase(firebaseApp);
     store = firestore.getFirestore(firebaseApp);
     FieldValue = firestore.FieldValue;
-    // Comprobar ambas bases. Si no responden, el bot continúa en modo local.
-    await Promise.all([
-      rt.ref('.info/connected').get(),
-      store.collection('_nexus_health').doc('connection').get(),
-    ]);
-    firebaseError = null;
-    say('Firebase Realtime Database y Cloud Firestore conectados.');
-    return true;
+    try {
+      await store.collection('_nexus_health').doc('connection').get();
+      firestoreError = null;
+      say('Cloud Firestore conectado.');
+    } catch (error) {
+      firestoreError = error;
+      store = null;
+      warn('Cloud Firestore no está disponible; se conservará el almacenamiento local para sus operaciones:', error.message);
+    }
+
+    if (config.firebase.databaseURL) {
+      try {
+        rt = database.getDatabase(firebaseApp);
+        await rt.ref('nexus').get();
+        realtimeDatabaseError = null;
+        say('Firebase Realtime Database conectado.');
+      } catch (error) {
+        realtimeDatabaseError = error;
+        rt = null;
+        warn('Realtime Database no está disponible; se conservará el almacenamiento local para sus operaciones:', error.message);
+      }
+    } else {
+      realtimeDatabaseError = new Error('Falta FIREBASE_DATABASE_URL; Realtime Database no se inicializó.');
+      warn('Falta FIREBASE_DATABASE_URL; Firestore puede funcionar, pero Realtime Database usará el almacenamiento local.');
+    }
+
+    firebaseError = firestoreError && realtimeDatabaseError
+      ? new Error('Firestore y Realtime Database no están disponibles.')
+      : null;
+    return firebaseReady();
   } catch (error) {
     firebaseError = error;
+    firestoreError = error;
+    realtimeDatabaseError = error;
     rt = null;
     store = null;
-    warn('Firebase no está disponible; NEXUS continuará con la base local:', error.message);
+    warn('Firebase Admin no pudo inicializarse; NEXUS continuará con almacenamiento local:', error.message);
     return false;
   }
 }
 
-export const firebaseReady = () => Boolean(rt && store);
-export const firebaseStatus = () => ({ ready: firebaseReady(), enabled: Boolean(config.firebase.enabled), error: firebaseError?.message || null });
+export const firebaseReady = () => Boolean(rt || store);
+export const firebaseStatus = () => ({
+  ready: firebaseReady(),
+  enabled: Boolean(config.firebase.enabled),
+  firestoreReady: Boolean(store),
+  realtimeDatabaseReady: Boolean(rt),
+  error: firebaseError?.message || null,
+  firestoreError: firestoreError?.message || null,
+  realtimeDatabaseError: realtimeDatabaseError?.message || null,
+});
 // Alias de compatibilidad; nunca bloquea el arranque.
 export async function assertFirebase() { return initializeFirebase(); }
 
 async function remote(operation, fallback) {
   try { return await operation(); }
   catch (error) {
+    firebaseError = error;
     warn('Firebase no respondió; se utilizará almacenamiento local para esta operación:', error.message);
     return typeof fallback === 'function' ? fallback() : fallback;
   }

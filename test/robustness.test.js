@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { config } from '../config.js';
+import { firebaseStatus } from '../src/db/firebase.js';
 
 test('configuración de autenticación válida', () => {
   assert.ok(['qr', 'pairing', 'both'].includes(config.authMode));
@@ -21,4 +22,11 @@ test('credenciales y datos locales están excluidos de Git', () => {
   assert.match(gitignore, /\/firebase-service-account\.json/);
   assert.match(gitignore, /\/session\//);
   assert.match(gitignore, /\/data\//);
+});
+
+test('estado de Firebase distingue Firestore de Realtime Database', () => {
+  const status = firebaseStatus();
+  assert.equal(typeof status.enabled, 'boolean');
+  assert.equal(typeof status.firestoreReady, 'boolean');
+  assert.equal(typeof status.realtimeDatabaseReady, 'boolean');
 });

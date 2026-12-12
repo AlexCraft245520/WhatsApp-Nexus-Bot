@@ -178,7 +178,10 @@ export async function handle(sock, message) {
         await successReaction();
         const firebase = firebaseStatus();
         const providers = Object.entries(aiProviderStatus()).filter(([, configured]) => configured).map(([name]) => name);
-        await reply(`📊 *NEXUS STATUS*\n\n${enabled ? '🟢 Activo' : '🔴 Pausado'}\n${maintenance ? '🧰 Mantenimiento activado' : '✨ Operativo'}\n📡 WhatsApp: ${isWhatsAppConnected() ? '🟢 conectado' : '🔴 desconectado'}\n🔥 Firebase: ${firebase.ready ? '🟢 conectado' : (firebase.enabled ? '🔴 no disponible' : '⚪ desactivado')}\n🧠 IA: ${providers.length ? providers.join(' → ') : 'ninguna configurada'}\n🕒 Último mensaje del propietario: ${elapsed === null ? 'sin registro' : `hace ${elapsed} minutos`}\n⏱️ Uptime: ${Math.floor(process.uptime() / 3600)} h`);
+        const firebaseLabel = !firebase.enabled
+          ? '⚪ desactivado'
+          : `Firestore ${firebase.firestoreReady ? '🟢' : '🔴'} · Realtime DB ${firebase.realtimeDatabaseReady ? '🟢' : '🔴'}`;
+        await reply(`📊 *NEXUS STATUS*\n\n${enabled ? '🟢 Activo' : '🔴 Pausado'}\n${maintenance ? '🧰 Mantenimiento activado' : '✨ Operativo'}\n📡 WhatsApp: ${isWhatsAppConnected() ? '🟢 conectado' : '🔴 desconectado'}\n🔥 Firebase: ${firebaseLabel}\n🧠 IA: ${providers.length ? providers.join(' → ') : 'ninguna configurada'}\n🕒 Último mensaje del propietario: ${elapsed === null ? 'sin registro' : `hace ${elapsed} minutos`}\n⏱️ Uptime: ${Math.floor(process.uptime() / 3600)} h`);
         return;
       }
       if (command === 'mute' || command === 'unmute') {

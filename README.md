@@ -61,22 +61,39 @@ No se utiliza `dotenv`, no hay archivo `.env`, ni variables de entorno obligator
 
 Las claves se dejan vacías en el ZIP por seguridad. Completa solo las que vayas a utilizar. No publiques ni compartas tu `config.js` una vez que hayas agregado claves privadas.
 
-## 🔥 4. Firebase es opcional
+## 🔥 4. Firebase y KataBump
 
 **Firebase no es necesario para que NEXUS arranque ni para que responda con IA.** Por defecto `config.firebase.enabled` está en `false`; el bot funciona con una base local persistente en `data/nexus-local.json`.
 
 La base local permite conservar configuración operativa, chats silenciados, avisos de ausencia, actividad del propietario, recordatorios y memoria conversacional entre reinicios. Si no activas Firebase, estas funciones siguen disponibles en el mismo proyecto Node.js.
 
-Si más adelante quieres Firebase:
+Para conectar el proyecto `nexus-whatsapp-assistant` en KataBump:
 
-1. Crea un proyecto Firebase y habilita Realtime Database y Cloud Firestore.
-2. Descarga la clave JSON de una cuenta de servicio y colócala en la raíz como `firebase-service-account.json`.
-3. En `config.js`, cambia `firebase.enabled` a `true` y completa `projectId`, `databaseURL` y `serviceAccountPath`.
-4. Instala dependencias normalmente. `firebase-admin` está declarado como dependencia opcional; solo se carga cuando activas Firebase.
+1. Revoca la clave de cuenta de servicio que se haya compartido en un chat o commit y genera una nueva desde Google Cloud IAM. No reutilices una clave expuesta.
+2. Sube el JSON nuevo como secreto/archivo privado del servicio en KataBump, con ruta `./firebase-service-account.json`. No lo añadas al repositorio.
+3. Configura estas variables en el panel de entorno de KataBump:
 
-Si no vas a usar Firebase, puedes instalar solo las dependencias necesarias con `npm install --omit=optional`; así no se instala `firebase-admin`. Si sí vas a usarlo, ejecuta `npm install` (o `npm install firebase-admin`) para disponer del SDK.
+	| Variable | Valor |
+	|---|---|
+	| `FIREBASE_ENABLED` | `true` |
+	| `FIREBASE_PROJECT_ID` | `nexus-whatsapp-assistant` |
+	| `FIREBASE_DATABASE_URL` | URL exacta mostrada en Firebase Console → Realtime Database → Datos |
+	| `FIREBASE_SERVICE_ACCOUNT_PATH` | `./firebase-service-account.json` |
 
-Si Firebase está activado pero las credenciales, la red o una de las bases no están disponibles, NEXUS no cancela el inicio: registra una advertencia y continúa con el almacenamiento local. Las operaciones intentan usar Firebase cuando está disponible y conservan una alternativa local.
+4. En IAM, otorga a la cuenta de servicio solo los permisos de servidor necesarios para leer y escribir en Firestore y Realtime Database. No uses credenciales de una cuenta personal.
+5. Instala dependencias con `npm install` para incluir `firebase-admin`, que se carga solo cuando Firebase está habilitado.
+
+No inventes el `FIREBASE_DATABASE_URL`: Firebase puede asignar hosts distintos según región y fecha de creación de la base. Si no está configurada, Firestore seguirá funcionando y Realtime Database usará el almacenamiento local hasta que se añada.
+
+### Reglas y seguridad
+
+Mantén Realtime Database en modo bloqueado para clientes (`.read: false` y `.write: false`) y Firestore con sus reglas de producción. NEXUS usa Firebase Admin SDK desde el servidor; el SDK de administración se autentica mediante IAM y no necesita abrir reglas públicas. No cambies las reglas a `true` para “arreglar” permisos: corrige los permisos IAM de la cuenta de servicio.
+
+El archivo de servicio debe pertenecer al mismo proyecto indicado por `FIREBASE_PROJECT_ID`. El arranque valida el proyecto y muestra por separado el estado de Firestore y Realtime Database con `.status`. Las claves de cuenta de servicio son secretos: no las envíes por WhatsApp, correo, issues o chat.
+
+Si no vas a usar Firebase, puedes instalar solo las dependencias necesarias con `npm install --omit=optional`; así no se instala `firebase-admin`.
+
+Si las credenciales, la red o una de las bases no están disponibles, NEXUS no cancela el inicio: registra una advertencia y continúa con almacenamiento local para esa base. Firestore y Realtime Database se inicializan de forma independiente.
 
 Con Firebase conectado, se usan:
 - Realtime Database: `nexus/settings`, `nexus/muted`, `nexus/absence`, `nexus/owner`.
