@@ -37,7 +37,7 @@ export const config = {
   firebase: {
     enabled: process.env.FIREBASE_ENABLED === 'true',
     projectId: process.env.FIREBASE_PROJECT_ID || 'nexus-whatsapp-assistant',
-    databaseURL: process.env.FIREBASE_DATABASE_URL || '',
+    databaseURL: process.env.FIREBASE_DATABASE_URL || 'https://nexus-whatsapp-assistant-default-rtdb.firebaseio.com',
     serviceAccountPath: process.env.FIREBASE_SERVICE_ACCOUNT_PATH || './firebase-service-account.json',
   },
 

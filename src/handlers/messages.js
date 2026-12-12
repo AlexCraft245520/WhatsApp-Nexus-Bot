@@ -80,7 +80,7 @@ const clean = value => String(value || '').replace(/\u0000/g, '').trim().slice(0
 const commandEmoji = {
   on: '🟢', off: '🔴', status: '📊', mute: '🔕', unmute: '🔔',
   mantenimiento: '🧰', stats: '📈', pendientes: '📬', resuelto: '☑️', idgrupo: '🆔',
-  recordatorio: '📝', clima: '🌦️', ayuda: '💡', ping: '🏓', hora: '🕒', olvidar: '🧹',
+  recordatorio: '📝', clima: '🌦️', ayuda: '💡', ping: '🏓', hora: '🕒', olvidar: '🧹', grupo: '👥',
 };
 
 export function rememberContact(contact) {
@@ -153,7 +153,7 @@ export async function handle(sock, message) {
     const [rawCommand = '', ...parts] = text.slice(config.prefix.length).trim().split(/\s+/);
     const command = rawCommand.toLowerCase();
     const arg = parts.join(' ');
-    const adminCommands = ['on', 'off', 'status', 'mute', 'unmute', 'mantenimiento', 'stats', 'pendientes', 'resuelto', 'idgrupo'];
+    const adminCommands = ['on', 'off', 'status', 'mute', 'unmute', 'mantenimiento', 'stats', 'pendientes', 'resuelto', 'idgrupo', 'grupo'];
     const knownCommands = [...adminCommands, 'recordatorio', 'clima', 'ayuda', 'ping', 'hora', 'olvidar'];
     if (!knownCommands.includes(command)) { await react('❌'); return; }
     if (adminCommands.includes(command) && !isOwner) { await react('❌'); return; }
@@ -203,6 +203,17 @@ export async function handle(sock, message) {
         const metadata = await sock.groupMetadata(jid);
         await successReaction();
         await reply(`🆔 *DATOS DEL GRUPO*\nNombre: ${metadata.subject || 'Sin nombre'}\nID: ${jid}\n\nPuedes copiar el ID a config.js → groups.disabledIds o el nombre a groups.disabledNames.`);
+        return;
+      }
+      if (command === 'grupo') {
+        if (!jid.endsWith('@g.us')) throw new Error('Este comando solo funciona dentro de un grupo.');
+        const action = parts[0]?.toLowerCase();
+        if (!['abrir', 'cerrar'].includes(action)) throw new Error('Uso: .grupo abrir o .grupo cerrar');
+        await sock.groupSettingUpdate(jid, action === 'abrir' ? 'not_announcement' : 'announcement');
+        await successReaction();
+        await reply(action === 'abrir'
+          ? '👥 *Grupo abierto.* Todos los participantes pueden enviar mensajes.'
+          : '🔒 *Grupo cerrado.* Solo los administradores pueden enviar mensajes.');
         return;
       }
       if (command === 'stats') {

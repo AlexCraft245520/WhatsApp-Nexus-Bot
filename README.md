@@ -27,6 +27,7 @@ NEXUS conecta WhatsApp mediante Baileys y combina respuestas de IA, administraci
 - 🧠 Groq, OpenRouter, Gemini y Ollama local.
 - 🔥 Firebase opcional con respaldo automático en almacenamiento local.
 - 👥 Control de grupos, silenciamiento y mantenimiento.
+- 🔒 Abrir o cerrar grupos con `.grupo abrir|cerrar` (solo propietario; el bot necesita ser administrador).
 - 📝 Recordatorios, clima y diagnóstico del sistema.
 - 🩺 Monitor interno sin servidores HTTP ni puertos adicionales.
 
@@ -77,7 +78,7 @@ Para conectar el proyecto `nexus-whatsapp-assistant` en KataBump:
 	|---|---|
 	| `FIREBASE_ENABLED` | `true` |
 	| `FIREBASE_PROJECT_ID` | `nexus-whatsapp-assistant` |
-	| `FIREBASE_DATABASE_URL` | URL exacta mostrada en Firebase Console → Realtime Database → Datos |
+	| `FIREBASE_DATABASE_URL` | `https://nexus-whatsapp-assistant-default-rtdb.firebaseio.com` (o la URL que muestre Firebase Console → Realtime Database → Datos) |
 	| `FIREBASE_SERVICE_ACCOUNT_PATH` | `./firebase-service-account.json` |
 
 4. En IAM, otorga a la cuenta de servicio solo los permisos de servidor necesarios para leer y escribir en Firestore y Realtime Database. No uses credenciales de una cuenta personal.
@@ -127,6 +128,7 @@ En WhatsApp: **Dispositivos vinculados** → **Vincular dispositivo** para QR, o
 | `.pendientes` | Propietario | 📬 |
 | `.resuelto ID` | Propietario | ☑️ |
 | `.idgrupo` | Propietario, dentro de un grupo | 🆔 |
+| `.grupo abrir/cerrar` | Propietario; el bot debe ser administrador | 👥 |
 | `.recordatorio texto` | Cualquier usuario | 📝 |
 | `.clima ciudad` | Cualquier usuario; requiere OpenWeather | 🌦️ |
 | `.ayuda` | Cualquier usuario | 💡 |
@@ -158,6 +160,8 @@ ollama serve
 En `config.js`, activa `ai.ollamaEnabled`, conserva `http://127.0.0.1:11434` si Ollama corre en el mismo servidor y añade `ollama` al final de `ai.order`. NEXUS usará ese proveedor después de los servicios remotos configurados y no necesita una clave API.
 
 Las cuotas y la disponibilidad de los modelos gratuitos dependen de cada proveedor y pueden cambiar. Configura al menos una clave API para que el bot pueda generar respuestas.
+
+La gestión de abrir/cerrar grupos se adaptó como función independiente a partir del patrón del plugin de grupos de [Liora](https://github.com/naruyaizumi/liora), publicado bajo licencia Apache-2.0. No se incorporó el bot completo ni sus funciones de pago o dependencias ajenas.
 
 ## 💾 8. Ausencia del propietario y memoria
 

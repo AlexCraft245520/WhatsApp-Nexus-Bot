@@ -29,4 +29,5 @@ test('estado de Firebase distingue Firestore de Realtime Database', () => {
   assert.equal(typeof status.enabled, 'boolean');
   assert.equal(typeof status.firestoreReady, 'boolean');
   assert.equal(typeof status.realtimeDatabaseReady, 'boolean');
+  assert.equal(config.firebase.databaseURL, 'https://nexus-whatsapp-assistant-default-rtdb.firebaseio.com');
 });
