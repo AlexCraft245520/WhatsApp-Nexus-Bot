@@ -6,8 +6,9 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "check": "node --check index.js && node --check config.js && node --check personalizacion.js && node --check src/config.js && node --check src/handlers/messages.js && node --check src/ai/assistant.js && node --check src/db/firebase.js && node --check src/services/monitor.js && node --check src/services/notify.js && node --check src/services/log.js",
-    "test": "node --test test/*.test.js"
+    "check": "node --check index.js && node --check config.js && node --check config.example.js && node --check personalizacion.js && node --check src/config.js && node --check src/handlers/messages.js && node --check src/ai/assistant.js && node --check src/db/firebase.js && node --check src/services/monitor.js && node --check src/services/notify.js && node --check src/services/log.js",
+    "test": "node --test test/*.test.js",
+    "firebase:deploy-rules": "npx firebase-tools deploy --only database,firestore:rules --project nexus-whatsapp-assistant"
   },
   "engines": {
     "node": ">=20.0.0"

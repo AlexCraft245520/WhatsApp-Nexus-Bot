@@ -31,3 +31,17 @@ test('estado de Firebase distingue Firestore de Realtime Database', () => {
   assert.equal(typeof status.realtimeDatabaseReady, 'boolean');
   assert.equal(config.firebase.databaseURL, 'https://nexus-whatsapp-assistant-default-rtdb.firebaseio.com');
 });
+
+test('reglas Firebase mantienen bloqueado el acceso de clientes', () => {
+  const realtimeRules = JSON.parse(fs.readFileSync('database.rules.json', 'utf8'));
+  const firestoreRules = fs.readFileSync('firestore.rules', 'utf8');
+  const firebaseConfig = JSON.parse(fs.readFileSync('firebase.json', 'utf8'));
+  const firebaseProject = JSON.parse(fs.readFileSync('.firebaserc', 'utf8'));
+  assert.equal(realtimeRules.rules['.read'], false);
+  assert.equal(realtimeRules.rules['.write'], false);
+  assert.match(firestoreRules, /allow read, write: if false;/);
+  assert.equal(firebaseConfig.database.rules, 'database.rules.json');
+  assert.equal(firebaseConfig.firestore.rules, 'firestore.rules');
+  assert.equal(firebaseProject.projects.default, 'nexus-whatsapp-assistant');
+  assert.equal(config.firebase.projectId, 'nexus-whatsapp-assistant');
+});

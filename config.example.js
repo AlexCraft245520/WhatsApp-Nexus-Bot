@@ -32,10 +32,10 @@ export const config = {
     maxMessages: 20,
   },
 
-  // Firebase es OPCIONAL. En false, NEXUS utiliza almacenamiento local persistente.
-  // Actívalo en KataBump con FIREBASE_ENABLED=true. No pongas claves privadas aquí.
+  // Firebase se activa por defecto; usa FIREBASE_ENABLED=false para desactivarlo.
+  // No pongas claves privadas aquí. La cuenta de servicio es un archivo local ignorado.
   firebase: {
-    enabled: process.env.FIREBASE_ENABLED === 'true',
+    enabled: process.env.FIREBASE_ENABLED !== 'false',
     projectId: process.env.FIREBASE_PROJECT_ID || 'nexus-whatsapp-assistant',
     databaseURL: process.env.FIREBASE_DATABASE_URL || 'https://nexus-whatsapp-assistant-default-rtdb.firebaseio.com',
     serviceAccountPath: process.env.FIREBASE_SERVICE_ACCOUNT_PATH || './firebase-service-account.json',

@@ -50,7 +50,7 @@ NEXUS conecta WhatsApp mediante Baileys y combina respuestas de IA, administraci
 
 ## ⚙️ 3. Configuración central: `config.js`
 
-No se utiliza `dotenv`, no hay archivo `.env`, ni variables de entorno obligatorias. Edita el archivo `config.js` que está en la raíz del proyecto. Ahí configuras:
+No se utiliza `dotenv` ni hace falta un archivo `.env`. Edita el archivo `config.js` que está en la raíz del proyecto. Ahí configuras:
 
 - Número del propietario y número para vinculación.
 - Método de autenticación QR/código telefónico.
@@ -64,13 +64,13 @@ Las claves se dejan vacías en el ZIP por seguridad. Completa solo las que vayas
 
 ## 🔥 4. Firebase y KataBump
 
-**Firebase no es necesario para que NEXUS arranque ni para que responda con IA.** Por defecto `config.firebase.enabled` está en `false`; el bot funciona con una base local persistente en `data/nexus-local.json`.
+Firebase está activado por defecto para el proyecto `nexus-whatsapp-assistant`. Si falta la cuenta de servicio o una base no está disponible, NEXUS informa el problema y conserva el almacenamiento local como respaldo. Para desactivarlo explícitamente, define `FIREBASE_ENABLED=false`.
 
 La base local permite conservar configuración operativa, chats silenciados, avisos de ausencia, actividad del propietario, recordatorios y memoria conversacional entre reinicios. Si no activas Firebase, estas funciones siguen disponibles en el mismo proyecto Node.js.
 
 Para conectar el proyecto `nexus-whatsapp-assistant` en KataBump:
 
-1. Revoca la clave de cuenta de servicio que se haya compartido en un chat o commit y genera una nueva desde Google Cloud IAM. No reutilices una clave expuesta.
+1. Revoca cualquier clave de cuenta de servicio que se haya compartido en un chat o commit y genera una nueva desde Google Cloud IAM. No reutilices una clave expuesta.
 2. Sube el JSON nuevo como secreto/archivo privado del servicio en KataBump, con ruta `./firebase-service-account.json`. No lo añadas al repositorio.
 3. Configura estas variables en el panel de entorno de KataBump:
 
@@ -88,7 +88,13 @@ No inventes el `FIREBASE_DATABASE_URL`: Firebase puede asignar hosts distintos s
 
 ### Reglas y seguridad
 
-Mantén Realtime Database en modo bloqueado para clientes (`.read: false` y `.write: false`) y Firestore con sus reglas de producción. NEXUS usa Firebase Admin SDK desde el servidor; el SDK de administración se autentica mediante IAM y no necesita abrir reglas públicas. No cambies las reglas a `true` para “arreglar” permisos: corrige los permisos IAM de la cuenta de servicio.
+Los archivos `database.rules.json` y `firestore.rules` deniegan lectura y escritura a clientes no privilegiados. Se configuran en `firebase.json` y el proyecto predeterminado está definido en `.firebaserc`. Para desplegar ambas reglas desde una terminal autenticada con Firebase CLI, ejecuta:
+
+```bash
+npx firebase-tools deploy --only database,firestore:rules --project nexus-whatsapp-assistant
+```
+
+NEXUS usa Firebase Admin SDK desde el servidor; ese SDK se autentica mediante IAM y no está limitado por las reglas cliente. No cambies las reglas a `true` para “arreglar” permisos: corrige los permisos IAM de la cuenta de servicio.
 
 El archivo de servicio debe pertenecer al mismo proyecto indicado por `FIREBASE_PROJECT_ID`. El arranque valida el proyecto y muestra por separado el estado de Firestore y Realtime Database con `.status`. Las claves de cuenta de servicio son secretos: no las envíes por WhatsApp, correo, issues o chat.
 
