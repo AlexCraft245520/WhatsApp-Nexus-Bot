@@ -12,7 +12,7 @@ import { setSock, setConnected, ownerNotice, serverAlert } from './src/services/
 import { monitor } from './src/services/monitor.js';
 import { say, warn } from './src/services/log.js';
 import { initializeFirebase, initializeOwnerActivity, event } from './src/db/firebase.js';
-import { isValidPairingNumber, normalizePairingNumber, shouldDisplayQr } from './src/services/auth.js';
+import { getBrowserIdentity, getReconnectDelay, isValidPairingNumber, normalizePairingNumber, shouldDisplayQr } from './src/services/auth.js';
 
 let socket;
 let stopping = false;
@@ -36,9 +36,8 @@ function scheduleReconnect(statusCode) {
     warn('La sesión requiere vinculación manual; no se intentará reconectar automáticamente.', statusCode);
     return;
   }
-  const baseDelay = statusCode === 515 ? 1000 : 5000;
   reconnectAttempts += 1;
-  const delay = Math.min(baseDelay * (2 ** Math.min(reconnectAttempts - 1, 4)), 60000);
+  const delay = getReconnectDelay(statusCode, reconnectAttempts);
   warn(`Reconectando WhatsApp en ${Math.round(delay / 1000)} segundos. Intento ${reconnectAttempts}. Código: ${statusCode || 'desconocido'}`);
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
@@ -94,7 +93,7 @@ async function start() {
       ...(version ? { version } : {}),
       auth: state,
       logger: pino({ level: 'silent' }),
-      browser: ['NEXUS Assistant', 'Chrome', '3.4.1'],
+      browser: getBrowserIdentity(config.authMode, '3.4.2'),
       printQRInTerminal: false,
       markOnlineOnConnect: false,
       syncFullHistory: false,

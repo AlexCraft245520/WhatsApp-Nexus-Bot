@@ -7,7 +7,7 @@ process.env.NEXUS_PAIRING ||= process.env.NEXUS_OWNER;
 
 const { config } = await import('../config.js');
 const { firebaseStatus } = await import('../src/db/firebase.js');
-const { shouldDisplayQr, normalizePairingNumber, isValidPairingNumber } = await import('../src/services/auth.js');
+const { shouldDisplayQr, normalizePairingNumber, isValidPairingNumber, getBrowserIdentity, getReconnectDelay } = await import('../src/services/auth.js');
 
 test('configuración de autenticación válida', () => {
   assert.ok(['qr', 'pairing', 'both'].includes(config.authMode));
@@ -25,6 +25,19 @@ test('modo both muestra un QR una vez y conserva el código telefónico', () => 
   assert.equal(normalizePairingNumber('+593 (99) 781-3372'), '593997813372');
   assert.equal(isValidPairingNumber('593997813372'), true);
   assert.equal(isValidPairingNumber('00000000'), false);
+});
+
+test('el pairing usa una identidad de navegador aceptada por WhatsApp', () => {
+  const browser = getBrowserIdentity('both', '3.4.2');
+  assert.deepEqual(browser, ['Mac OS', 'Chrome', '3.4.2']);
+  assert.equal(`${browser[1]} (${browser[0]})`, 'Chrome (Mac OS)');
+  assert.deepEqual(getBrowserIdentity('qr', '3.4.2'), ['NEXUS Assistant', 'Chrome', '3.4.2']);
+});
+
+test('el reinicio esperado del pairing deja tiempo para persistir credenciales', () => {
+  assert.equal(getReconnectDelay(515, 1), 1500);
+  assert.equal(getReconnectDelay(515, 2), 3000);
+  assert.equal(getReconnectDelay(408, 1), 5000);
 });
 
 test('límite anti-spam está correctamente definido', () => {
