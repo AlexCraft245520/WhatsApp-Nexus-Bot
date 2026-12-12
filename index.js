@@ -12,6 +12,7 @@ import { setSock, setConnected, ownerNotice, serverAlert } from './src/services/
 import { monitor } from './src/services/monitor.js';
 import { say, warn } from './src/services/log.js';
 import { initializeFirebase, initializeOwnerActivity, event } from './src/db/firebase.js';
+import { isValidPairingNumber, normalizePairingNumber, shouldDisplayQr } from './src/services/auth.js';
 
 let socket;
 let stopping = false;
@@ -47,8 +48,8 @@ function scheduleReconnect(statusCode) {
 
 async function requestPairingCode(sock) {
   if (pairingRequested || !['pairing', 'both'].includes(config.authMode)) return;
-  const phoneNumber = String(config.pairing || '').replace(/\D/g, '');
-  if (!/^\d{8,15}$/.test(phoneNumber)) {
+  const phoneNumber = normalizePairingNumber(config.pairing);
+  if (!isValidPairingNumber(phoneNumber)) {
     warn('Número de vinculación inválido:', config.pairing);
     await serverAlert('No se pudo configurar el código de vinculación', new Error('NEXUS_PAIRING debe contener entre 8 y 15 dígitos, con código de país, sin + ni símbolos'));
     return;
@@ -93,12 +94,13 @@ async function start() {
       ...(version ? { version } : {}),
       auth: state,
       logger: pino({ level: 'silent' }),
-      browser: ['NEXUS Assistant', 'Chrome', '3.4.0'],
+      browser: ['NEXUS Assistant', 'Chrome', '3.4.1'],
       printQRInTerminal: false,
       markOnlineOnConnect: false,
       syncFullHistory: false,
       generateHighQualityLinkPreview: false,
     });
+    let qrDisplayed = false;
     setSock(socket);
     setConnected(false);
     if (!state.creds.registered) {
@@ -116,7 +118,8 @@ async function start() {
 
     socket.ev.on('connection.update', async update => {
       if (update.qr && !state.creds.registered) {
-        if (config.authMode === 'qr' || (config.authMode === 'both' && !pairingRequested)) {
+        if (shouldDisplayQr(config.authMode, qrDisplayed)) {
+          qrDisplayed = true;
           say('📷 Escanea el QR desde WhatsApp → Dispositivos vinculados.');
           qrcode.generate(update.qr, { small: true });
         }

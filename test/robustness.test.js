@@ -7,6 +7,7 @@ process.env.NEXUS_PAIRING ||= process.env.NEXUS_OWNER;
 
 const { config } = await import('../config.js');
 const { firebaseStatus } = await import('../src/db/firebase.js');
+const { shouldDisplayQr, normalizePairingNumber, isValidPairingNumber } = await import('../src/services/auth.js');
 
 test('configuración de autenticación válida', () => {
   assert.ok(['qr', 'pairing', 'both'].includes(config.authMode));
@@ -14,6 +15,16 @@ test('configuración de autenticación válida', () => {
   assert.match(config.pairing, /^\d{8,}$/);
   assert.ok(!config.pairingCode || /^[A-Za-z0-9]{8}$/.test(config.pairingCode));
   assert.equal(config.storeContent, process.env.NEXUS_STORE_CONTENT === 'true');
+});
+
+test('modo both muestra un QR una vez y conserva el código telefónico', () => {
+  assert.equal(shouldDisplayQr('both', false), true);
+  assert.equal(shouldDisplayQr('both', true), false);
+  assert.equal(shouldDisplayQr('qr', false), true);
+  assert.equal(shouldDisplayQr('pairing', false), false);
+  assert.equal(normalizePairingNumber('+593 (99) 781-3372'), '593997813372');
+  assert.equal(isValidPairingNumber('593997813372'), true);
+  assert.equal(isValidPairingNumber('00000000'), false);
 });
 
 test('límite anti-spam está correctamente definido', () => {
