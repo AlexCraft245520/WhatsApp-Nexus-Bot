@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🤖 NEXUS Assistant
+# 🤖 Nexus Assistant
 
 ### Asistente inteligente de WhatsApp para Node.js
 
@@ -28,7 +28,9 @@ NEXUS conecta WhatsApp mediante Baileys y combina respuestas de IA, administraci
 - 🔥 Firebase Admin con respaldo automático en almacenamiento local.
 - 👥 Control de grupos, silenciamiento y mantenimiento.
 - 🔒 Abrir o cerrar grupos con `.grupo abrir|cerrar` (solo propietario; el bot necesita ser administrador).
-- 📝 Recordatorios, clima y diagnóstico del sistema.
+- 🖼️ Análisis de imágenes, stickers, audio, PDF/texto y videos breves con límites de tamaño y duración.
+- 📡 Codificación y decodificación Morse local con `.morse`.
+- 📝 Recordatorios, clima, formato WhatsApp y diagnóstico del sistema.
 - 🩺 Monitor interno sin servidores HTTP ni puertos adicionales.
 
 ## 📦 1. Requisitos y ejecución
@@ -45,16 +47,23 @@ NEXUS conecta WhatsApp mediante Baileys y combina respuestas de IA, administraci
 1. Selecciona la carpeta del proyecto como proyecto Node.js.
 2. Usa Node.js 22 o superior y ejecuta `npm install` seguido de `npm start`.
 3. Mantén persistentes `session/` y `data/`; al migrar, conserva ambas carpetas para no perder la vinculación y la memoria local.
-4. Usa `NEXUS_AUTH_MODE=pairing` para mostrar solo el código de teléfono, `qr` para solo QR o `both` para mostrar ambos durante el mismo inicio. En `both` el QR se imprime una sola vez por conexión y también se solicita el código. Configura `NEXUS_PAIRING` solo con dígitos internacionales, sin `+`, paréntesis ni guiones. Puedes fijar un código memorable de 8 caracteres con `NEXUS_PAIRING_CODE`; si se deja vacío, Baileys genera uno automáticamente.
+4. Usa `NEXUS_AUTH_MODE=pairing` para mostrar solo el código de teléfono, `qr` para solo QR o `both` para ambos. El único teléfono es `NEXUS_OWNER`, que también se usa para vinculación; no hay un segundo número. En `both` el QR se imprime una vez por conexión y también se solicita el código. Puedes fijar un código memorable de 8 caracteres con `NEXUS_PAIRING_CODE`; si se deja vacío, Baileys genera uno automáticamente.
 
 Variables recomendadas en KataBump:
 
 | Variable | Uso |
 |---|---|
 | `NEXUS_OWNER` | Número internacional del propietario |
-| `NEXUS_PAIRING` | Número internacional usado para vinculación |
 | `NEXUS_AUTH_MODE` | `pairing`, `qr` o `both` |
 | `NEXUS_PAIRING_CODE` | Código opcional de exactamente 8 caracteres |
+| `NEXUS_OWNER_NAME` | Nombre de respaldo del propietario (por defecto Alexander) |
+| `NEXUS_PRESENCE_IDLE_MS` | Ventana de presencia: se limita entre 15 y 60 segundos |
+| `NEXUS_AI_DAILY_LIMIT` | Máximo global diario (por defecto 40 llamadas) |
+| `NEXUS_AI_DAILY_USER_LIMIT` | Máximo diario por usuario (por defecto 10 llamadas) |
+| `NEXUS_MAX_MEDIA_BYTES` | Tamaño máximo de un adjunto (por defecto 12 MiB) |
+| `NEXUS_MAX_VIDEO_SECONDS` | Duración máxima de video (por defecto 30 s) |
+| `GROQ_VISION_MODEL` | Modelo vision opcional para imágenes |
+| `OPENROUTER_VISION_MODEL` | Modelo vision opcional para imágenes |
 | `NEXUS_STORE_CONTENT` | `true` para guardar texto original de mensajes; por defecto no se almacena |
 | `NEXUS_AI_ORDER` | Orden de proveedores, separado por comas |
 | `GROQ_API_KEY` | Clave gratuita de Groq |
@@ -73,7 +82,7 @@ KataBump no necesita abrir un puerto HTTP: el proceso mantiene la conexión de W
 
 No se utiliza `dotenv` ni hace falta un archivo `.env`. En producción, configura los valores en las variables de entorno de KataBump; `config.js` solo contiene valores por defecto no secretos.
 
-- Número del propietario y número para vinculación.
+- Un solo número internacional `NEXUS_OWNER`, usado como propietario y para vincular.
 - Método de autenticación QR/código telefónico.
 - Nombre, prefijo, zona horaria, modo de chats y control de grupos permitidos/deshabilitados.
 - Tiempos de ausencia y de reportes.
@@ -136,6 +145,8 @@ Con Firebase conectado, se usan:
 - También se puede usar el código telefónico de vinculación mediante `requestPairingCode`.
 - Si WhatsApp cierra la sesión por desconexión o cierre de cuenta, NEXUS limpia las credenciales obsoletas y solicita una nueva vinculación.
 - Los errores temporales usan reconexión con espera creciente para evitar bucles rápidos.
+- La presencia se marca activa tras actividad y vuelve a no disponible tras 30 segundos por defecto (ajustable entre 15 y 60 segundos).
+- La “última vez” visible la controla la cuenta y la privacidad de WhatsApp; Baileys no puede fijar una hora de última conexión personalizada.
 - `config.authMode` acepta `qr`, `pairing` o `both`.
 - La sesión se guarda en `session/`; conserva esa carpeta al reiniciar o migrar de hosting para no tener que vincular de nuevo.
 
@@ -161,9 +172,15 @@ En WhatsApp: **Dispositivos vinculados** → **Vincular dispositivo** para QR, o
 | `.ayuda` | Cualquier usuario | 💡 |
 | `.ping` | Cualquier usuario | 🏓 |
 | `.hora` | Cualquier usuario | 🕒 |
+| `.morse texto` | Cualquier usuario; codifica o decodifica sin IA | 📡 |
+| `.feedback comentario` | Cualquier usuario; envía comentario al propietario | 💭 |
 | `.olvidar` | Cualquier usuario | 🧹 |
 
 Los comandos administrativos solo los puede ejecutar el número configurado como propietario. Comando desconocido, falta de permisos o error: ❌.
+
+El análisis multimodal usa Gemini; Groq/OpenRouter se usan para imágenes solo si configuras expresamente sus modelos vision. Los formatos admitidos son JPEG/PNG/WebP/GIF, MP4/WebM, audio OGG/MP3/MP4/AAC/WAV/FLAC, PDF y texto plano; los audio-stickers se envían como WebP+audio cuando Baileys expone ambas partes. El límite por defecto es 12 MiB y 30 segundos de video, con techo duro de 15 MiB y 60 segundos. Las cuotas gratuitas dependen del proveedor y pueden cambiar. NEXUS limita llamadas a 40 globales y 10 por número cada día, contando cada intento de proveedor, persistidas localmente; no se guarda el archivo multimedia.
+
+El texto original de mensajes sigue desactivado por defecto. La memoria conversacional guarda el texto/caption o un marcador del adjunto y la respuesta, nunca el contenido binario. `NEXUS_STORE_CONTENT=true` permite guardar el texto original si es necesario e informado a los usuarios.
 
 ## 🧠 7. IA y respaldo
 

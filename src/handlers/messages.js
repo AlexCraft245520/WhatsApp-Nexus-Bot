@@ -1,5 +1,6 @@
+import { normalizeMessageContent } from '@whiskeysockets/baileys';
 import { config } from '../../config.js';
-import { answer } from '../ai/assistant.js';
+import { answer, answerMedia } from '../ai/assistant.js';
 import {
   setting, setSetting, muted, setMuted, absenceAt, setAbsence,
   ownerActivity, lastOwnerActivity, saveIncoming, reminder, reminders,
@@ -10,6 +11,8 @@ import { touch } from '../services/monitor.js';
 import { warn } from '../services/log.js';
 import { firebaseStatus } from '../db/firebase.js';
 import { aiProviderStatus } from '../ai/assistant.js';
+import { downloadMediaBuffers, findMediaDescriptor, validateMediaDescriptor } from '../services/media.js';
+import { translateMorse } from '../services/morse.js';
 
 const seen = new Map();
 const rateWindows = new Map();
@@ -80,7 +83,7 @@ const clean = value => String(value || '').replace(/\u0000/g, '').trim().slice(0
 const commandEmoji = {
   on: '🟢', off: '🔴', status: '📊', mute: '🔕', unmute: '🔔',
   mantenimiento: '🧰', stats: '📈', pendientes: '📬', resuelto: '☑️', idgrupo: '🆔',
-  recordatorio: '📝', clima: '🌦️', ayuda: '💡', ping: '🏓', hora: '🕒', olvidar: '🧹', grupo: '👥',
+  recordatorio: '📝', clima: '🌦️', ayuda: '💡', ping: '🏓', hora: '🕒', olvidar: '🧹', grupo: '👥', morse: '📡', feedback: '💭',
 };
 
 export function rememberContact(contact) {
@@ -90,7 +93,7 @@ export function rememberContact(contact) {
 const contacts = new Map();
 export function getOwnerName(sock) {
   const contact = contacts.get(ownerJid()) || sock.store?.contacts?.[ownerJid()];
-  return contact?.name || contact?.notify || contact?.verifiedName || sock.user?.name || sock.user?.verifiedName || config.ownerNameFallback || 'el propietario';
+  return config.ownerNameFallback || contact?.name || contact?.notify || contact?.verifiedName || sock.user?.name || sock.user?.verifiedName || 'el propietario';
 }
 
 export async function handle(sock, message) {
@@ -107,10 +110,14 @@ export async function handle(sock, message) {
   const sender = fromMe ? ownerJid() : (message.key.participant || jid);
   const senderNumber = sender.split('@')[0].replace(/\D/g, '');
   const isOwner = senderNumber === config.owner;
-  const raw = message.message.conversation
-    || message.message.extendedTextMessage?.text
-    || message.message.imageMessage?.caption
-    || message.message.videoMessage?.caption
+  const content = normalizeMessageContent(message.message) || message.message;
+  const mediaDescriptor = findMediaDescriptor(message);
+  const raw = content.conversation
+    || content.extendedTextMessage?.text
+    || content.imageMessage?.caption
+    || content.videoMessage?.caption
+    || content.documentMessage?.caption
+    || content.audioMessage?.caption
     || '';
   const text = clean(raw);
 
@@ -120,7 +127,7 @@ export async function handle(sock, message) {
     await ownerActivity(timestamp > 0 ? timestamp : Date.now());
     if (!text.startsWith(config.prefix)) return;
   }
-  if (!text) return;
+  if (!text && !mediaDescriptor) return;
 
   if (!isOwner && isRateLimited(senderNumber)) {
     try { await sock.sendMessage(jid, { react: { text: '⏳', key: message.key } }); } catch {}
@@ -143,7 +150,7 @@ export async function handle(sock, message) {
   const reply = async content => sock.sendMessage(jid, { text: content }, { quoted: message });
 
   try {
-    await saveIncoming(jid, senderNumber, text, messageId);
+    await saveIncoming(jid, senderNumber, text || `[Adjunto: ${mediaDescriptor?.label || 'archivo'}]`, messageId);
     await event('message_received', { jid, sender: senderNumber, fromMe });
   } catch (err) { warn('No se pudo guardar mensaje:', err.message); }
 
@@ -154,7 +161,7 @@ export async function handle(sock, message) {
     const command = rawCommand.toLowerCase();
     const arg = parts.join(' ');
     const adminCommands = ['on', 'off', 'status', 'mute', 'unmute', 'mantenimiento', 'stats', 'pendientes', 'resuelto', 'idgrupo', 'grupo'];
-    const knownCommands = [...adminCommands, 'recordatorio', 'clima', 'ayuda', 'ping', 'hora', 'olvidar'];
+    const knownCommands = [...adminCommands, 'recordatorio', 'clima', 'ayuda', 'ping', 'hora', 'olvidar', 'morse', 'feedback'];
     if (!knownCommands.includes(command)) { await react('❌'); return; }
     if (adminCommands.includes(command) && !isOwner) { await react('❌'); return; }
 
@@ -245,13 +252,28 @@ export async function handle(sock, message) {
       }
       if (command === 'ayuda') {
         await successReaction();
-        await reply('✨ *NEXUS ASSISTANT*\n🏓 .ping\n🕒 .hora\n🧹 .olvidar\n📝 .recordatorio tu mensaje\n🌦️ .clima ciudad\n\nLos comandos administrativos están reservados al propietario.');
+        await reply('✨ *Nexus Assistant*\n🏓 .ping\n🕒 .hora\n📡 .morse texto o código\n💭 .feedback comentario\n🧹 .olvidar\n📝 .recordatorio tu mensaje\n🌦️ .clima ciudad\n🖼️ Envía una imagen, sticker, audio, PDF/texto o video breve para analizarlo.\n\nLos comandos administrativos están reservados al propietario.');
         return;
       }
       if (command === 'olvidar') {
         await forgetMemory(senderNumber);
         await successReaction();
         await reply('🧹 *Memoria borrada.* Olvidé el contexto conversacional asociado a este número.');
+        return;
+      }
+      if (command === 'morse') {
+        if (!arg) throw new Error('Uso: .morse texto o .morse ... --- ...');
+        const result = translateMorse(arg);
+        await successReaction();
+        await reply(`📡 *Morse ${result.direction === 'decode' ? 'decodificado' : 'codificado'}*\n${result.text}`);
+        return;
+      }
+      if (command === 'feedback') {
+        if (!arg) throw new Error('Uso: .feedback comentario o sugerencia');
+        await event('user_feedback', { actor: senderNumber, jid, feedback: arg.slice(0, 1000) });
+        await ownerNotice(`💭 *FEEDBACK DE NEXUS*\n\n${arg.slice(0, 1000)}\n\n👤 ${senderNumber}\n🆔 ${jid}`);
+        await successReaction();
+        await reply('💭 Gracias, envié tu comentario al propietario.');
         return;
       }
       if (command === 'ping') {
@@ -305,12 +327,55 @@ export async function handle(sock, message) {
     return;
   }
 
+  if (mediaDescriptor) {
+    const validation = validateMediaDescriptor(mediaDescriptor, {
+      maxBytes: config.ai.maxMediaBytes,
+      maxVideoSeconds: config.ai.maxVideoSeconds,
+    });
+    if (!validation.ok) {
+      await reply(`⚠️ ${validation.reason}`);
+      return;
+    }
+    try {
+      const attachments = await downloadMediaBuffers(mediaDescriptor, config.ai.maxMediaBytes);
+      const response = await answerMedia(senderNumber, text, { ...mediaDescriptor, attachments }, getOwnerName(sock));
+      await reply(response);
+      await event('assistant_media_reply', { jid, type: mediaDescriptor.label, mimeType: mediaDescriptor.mimeType });
+    } catch (err) {
+      if (err.code === 'AI_BUDGET_LIMIT') {
+        await reply(`⏳ ${err.message}`);
+        return;
+      }
+      if (err.code === 'AI_MEDIA_UNCONFIGURED') {
+        await reply(`⚠️ ${err.message}`);
+        return;
+      }
+      if (err.message === 'MEDIA_TOO_LARGE') {
+        await reply(`⚠️ El archivo supera el límite de ${Math.floor(config.ai.maxMediaBytes / 1024 / 1024)} MB.`);
+        return;
+      }
+      if (err.message === 'EMPTY_MEDIA') {
+        await reply('⚠️ No pude leer contenido del archivo adjunto.');
+        return;
+      }
+      warn(`No se pudo analizar el archivo del chat ${jid}:`, err.message);
+      await reply('⚠️ No pude analizar el adjunto. Prueba con un archivo más corto o ligero; si continúa, el propietario debe revisar el proveedor multimodal.');
+      await aiFailure(jid, err.details || [err.message]);
+    }
+    return;
+  }
+
   try {
     const response = await answer(senderNumber, text, getOwnerName(sock));
     await reply(response);
     await event('assistant_reply', { jid });
   } catch (err) {
+    if (err.code === 'AI_BUDGET_LIMIT') {
+      await reply(`⏳ ${err.message}`);
+      return;
+    }
     warn(`No se pudo responder al chat ${jid}; se notificará al propietario.`);
+    await reply('⚠️ No pude generar una respuesta ahora. Inténtalo más tarde.');
     await aiFailure(jid, err.details || []);
   }
 }

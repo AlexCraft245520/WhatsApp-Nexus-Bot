@@ -12,9 +12,10 @@ import { setSock, setConnected, ownerNotice, serverAlert } from './src/services/
 import { monitor } from './src/services/monitor.js';
 import { say, warn } from './src/services/log.js';
 import { initializeFirebase, initializeOwnerActivity, event } from './src/db/firebase.js';
-import { getBrowserIdentity, getReconnectDelay, isValidPairingNumber, normalizePairingNumber, shouldDisplayQr } from './src/services/auth.js';
+import { clampPresenceIdleMs, getBrowserIdentity, getReconnectDelay, isValidPairingNumber, normalizePairingNumber, shouldDisplayQr } from './src/services/auth.js';
 
 let socket;
+let socketConnected = false;
 let stopping = false;
 let reconnectTimer = null;
 let pairingTimer = null;
@@ -22,6 +23,23 @@ let pairingRequested = false;
 let pairingAttempts = 0;
 let reconnectAttempts = 0;
 let starting = false;
+let presenceTimer = null;
+let presenceAvailable = false;
+
+function showPresenceBriefly(sock) {
+  if (!socketConnected) return;
+  if (!presenceAvailable) {
+    presenceAvailable = true;
+    sock.sendPresenceUpdate('available').catch(err => warn('No se pudo actualizar presencia:', err.message));
+  }
+  if (presenceTimer) clearTimeout(presenceTimer);
+  presenceTimer = setTimeout(() => {
+    presenceTimer = null;
+    presenceAvailable = false;
+    if (socketConnected && !stopping) sock.sendPresenceUpdate('unavailable').catch(err => warn('No se pudo cerrar presencia:', err.message));
+  }, clampPresenceIdleMs(config.presenceIdleMs));
+  presenceTimer.unref();
+}
 
 function clearReconnectTimer() {
   if (reconnectTimer) {
@@ -47,10 +65,10 @@ function scheduleReconnect(statusCode) {
 
 async function requestPairingCode(sock) {
   if (pairingRequested || !['pairing', 'both'].includes(config.authMode)) return;
-  const phoneNumber = normalizePairingNumber(config.pairing);
+  const phoneNumber = normalizePairingNumber(config.owner);
   if (!isValidPairingNumber(phoneNumber)) {
-    warn('Número de vinculación inválido:', config.pairing);
-    await serverAlert('No se pudo configurar el código de vinculación', new Error('NEXUS_PAIRING debe contener entre 8 y 15 dígitos, con código de país, sin + ni símbolos'));
+    warn('Número de vinculación inválido:', config.owner);
+    await serverAlert('No se pudo configurar el código de vinculación', new Error('NEXUS_OWNER debe contener entre 8 y 15 dígitos con código de país, sin + ni símbolos'));
     return;
   }
   pairingRequested = true;
@@ -93,7 +111,7 @@ async function start() {
       ...(version ? { version } : {}),
       auth: state,
       logger: pino({ level: 'silent' }),
-      browser: getBrowserIdentity(config.authMode, '3.4.2'),
+      browser: getBrowserIdentity(config.authMode, '3.5.0'),
       printQRInTerminal: false,
       markOnlineOnConnect: false,
       syncFullHistory: false,
@@ -125,18 +143,23 @@ async function start() {
       }
 
       if (update.connection === 'open') {
+        socketConnected = true;
         pairingRequested = false;
         pairingAttempts = 0;
         reconnectAttempts = 0;
         clearReconnectTimer();
         setConnected(true);
         say('💚 WhatsApp conectado correctamente.');
-        await ownerNotice('💚 *NEXUS Assistant está conectado y operativo.*');
+        await ownerNotice('💚 *Nexus Assistant está conectado y operativo.*');
         await event('whatsapp_connected');
       }
 
       if (update.connection === 'close') {
+        socketConnected = false;
         setConnected(false);
+        presenceAvailable = false;
+        if (presenceTimer) clearTimeout(presenceTimer);
+        presenceTimer = null;
         const statusCode = update.lastDisconnect?.error?.output?.statusCode;
         warn('Conexión de WhatsApp cerrada. Código:', statusCode);
         try { await event('whatsapp_disconnected', { statusCode }); } catch {}
@@ -164,6 +187,7 @@ async function start() {
         const ownRecent = Boolean(message.key?.fromMe)
           && Number(message.messageTimestamp || 0) * 1000 > Date.now() - 3 * 60 * 1000;
         if (type !== 'notify' && !(type === 'append' && ownRecent)) continue;
+        showPresenceBriefly(socket);
         try { await handle(socket, message); }
         catch (err) { await serverAlert('Error procesando un mensaje', err); }
       }
@@ -181,6 +205,8 @@ async function shutdown(signal) {
   stopping = true;
   clearReconnectTimer();
   if (pairingTimer) clearTimeout(pairingTimer);
+  if (presenceTimer) clearTimeout(presenceTimer);
+  try { if (presenceAvailable) await socket?.sendPresenceUpdate('unavailable'); } catch {}
   await ownerNotice(`🛑 *NEXUS se está apagando.* Señal: ${signal}`);
   try { socket?.end(new Error(`Shutdown: ${signal}`)); } catch {}
   process.exit(0);
@@ -193,7 +219,7 @@ async function boot() {
   await initializeOwnerActivity();
   monitor();
   await start();
-  say('🚀 NEXUS Assistant iniciado.');
+  say('🚀 Nexus Assistant iniciado.');
 }
 
 boot().catch(async err => {

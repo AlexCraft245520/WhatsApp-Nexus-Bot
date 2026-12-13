@@ -12,11 +12,15 @@ export function isValidPairingNumber(value) {
 }
 
 export function getBrowserIdentity(authMode, version) {
-  const platform = ['pairing', 'both'].includes(authMode) ? 'Mac OS' : 'NEXUS Assistant';
+  const platform = ['pairing', 'both'].includes(authMode) ? 'Mac OS' : 'Nexus Assistant';
   return [platform, 'Chrome', version];
 }
 
 export function getReconnectDelay(statusCode, attempts) {
   const baseDelay = statusCode === 515 ? 1500 : 5000;
   return Math.min(baseDelay * (2 ** Math.min(attempts - 1, 4)), 60000);
+}
+
+export function clampPresenceIdleMs(value) {
+  return Math.min(60000, Math.max(15000, Number(value) || 30000));
 }

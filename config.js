@@ -5,11 +5,11 @@
  */
 export const config = {
   owner: process.env.NEXUS_OWNER || '', // Número internacional, solo dígitos
-  pairing: process.env.NEXUS_PAIRING || process.env.NEXUS_OWNER || '', // Sin +, (), ni guiones
   pairingCode: process.env.NEXUS_PAIRING_CODE || '', // Opcional: exactamente 8 caracteres alfanuméricos
   authMode: process.env.NEXUS_AUTH_MODE || 'both', // 'qr', 'pairing' o 'both'
-  name: 'NEXUS Assistant',
-  ownerNameFallback: 'el propietario',
+  name: 'Nexus Assistant',
+  ownerNameFallback: process.env.NEXUS_OWNER_NAME || 'Alexander',
+  presenceIdleMs: Math.min(60000, Math.max(15000, Number(process.env.NEXUS_PRESENCE_IDLE_MS) || 30000)),
   prefix: '.',
   timezone: 'America/Guayaquil',
   mode: 'all', // 'all' o 'private'
@@ -66,6 +66,12 @@ export const config = {
     timeout: 25000,
     temperature: 0.8,
     tokens: 700,
+    dailyLimit: Math.max(1, Number(process.env.NEXUS_AI_DAILY_LIMIT) || 40),
+    dailyUserLimit: Math.max(1, Number(process.env.NEXUS_AI_DAILY_USER_LIMIT) || 10),
+    maxMediaBytes: Math.min(15 * 1024 * 1024, Math.max(1024 * 1024, Number(process.env.NEXUS_MAX_MEDIA_BYTES) || 12 * 1024 * 1024)),
+    maxVideoSeconds: Math.min(60, Math.max(1, Number(process.env.NEXUS_MAX_VIDEO_SECONDS) || 30)),
+    groqVisionModel: process.env.GROQ_VISION_MODEL || '',
+    orVisionModel: process.env.OPENROUTER_VISION_MODEL || '',
   },
 
   weatherKey: process.env.OPENWEATHER_API_KEY || '', // Opcional: OpenWeather
@@ -73,7 +79,6 @@ export const config = {
 
 const digits = value => String(value || '').replace(/\D/g, '');
 config.owner = digits(config.owner);
-config.pairing = digits(config.pairing || config.owner);
 if (config.owner.length < 8 || /^0+$/.test(config.owner)) throw new Error('Configura NEXUS_OWNER con tu número internacional completo, solo dígitos.');
 if (!['qr', 'pairing', 'both'].includes(config.authMode)) throw new Error("config.js: authMode debe ser 'qr', 'pairing' o 'both'.");
 if (!Array.isArray(config.ai.order) || config.ai.order.length === 0) throw new Error('config.js: ai.order debe contener al menos un proveedor.');
